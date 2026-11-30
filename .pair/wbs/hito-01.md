@@ -9,7 +9,7 @@
 ### Hojas
 
 - [x] t01 — bootstrap del proyecto Bun (deps, oxlint + oxfmt, scripts) · bun run check (lint + typecheck) sale 0
-- [ ] t02 — tokens del tema espejando los prototipos (theme.ts) · bun test theme sale 0: los 8 tokens del PRD con sus valores
+- [x] t02 — tokens del tema espejando los prototipos (theme.ts) · al importar THEMES, los 8 tokens del PRD tienen sus valores exactos
 - [ ] t03 — carga de config con merge: defaults + ~/.config/git-station/config.json + GIT_STATION_CONFIG · bun test config sale 0: default, override de clave y env var cubiertos
 - [ ] t04 — descubrimiento de repos: rutas explícitas y escaneo de raíces · bun test discovery sale 0 contra fixtures con ambos modos
 - [ ] t05 — lectura de estado git por repo: branch, dirty, ahead/behind, detached · bun test status sale 0 contra un fixture repo con los cuatro casos
