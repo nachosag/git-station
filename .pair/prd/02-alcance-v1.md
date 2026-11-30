@@ -38,6 +38,7 @@ Paleta flotante centrada, con categorías, teclas rápidas donde existen y las d
 
 ## Config
 
-- Ubicación: `~/.config/git-station/config.json`; variable `GIT_STATION_CONFIG` para override (testing).
+- Ubicación: `~/.config/git-station/config.json`. Si `GIT_STATION_CONFIG` está definida, contiene la ruta de un archivo JSON alternativo y se usa en lugar del archivo del usuario (override para testing).
 - **Merge** sobre los defaults (estilo VS Code): existe una config por defecto; el archivo del usuario sobreescribe claves.
-- Descubrimiento de repos por **ambos modos**: rutas explícitas y escaneo de directorios raíz.
+- Claves: `roots` (array de paths absolutos a escanear; default: `[$HOME]` resuelto a path absoluto) e `ignore` (array de nombres de directorio a saltar en cualquier profundidad; default: `node_modules`, `vendor`, `dist`, `build`, `.cache`, `__pycache__`, `.venv`). No hay lista de repos: la app los descubre escaneando `roots`.
+- Descubrimiento de repos por escaneo de directorios raíz, excluyendo los directorios cuyo nombre figure en `ignore`.
