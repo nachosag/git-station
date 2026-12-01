@@ -32,5 +32,12 @@
   },
   "sortPackageJson": true,
   "sortTailwindcss": true,
-  "ignorePatterns": ["dist/**", "coverage/**", "*.min.js"]
+  "ignorePatterns": [
+    "dist/**",
+    "coverage/**",
+    "*.min.js",
+    ".agents/**",
+    ".pair/**",
+    ".pi/**"
+  ]
 }

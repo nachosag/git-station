@@ -1,7 +1,7 @@
 import { homedir } from 'os'
 import { join } from 'path'
 
-type ConfigLike = {
+export type ConfigLike = {
   roots: string[]
   ignore: string[]
 }
@@ -9,30 +9,27 @@ type ConfigLike = {
 export class Config {
   private roots!: string[]
   private ignore!: string[]
+  private readonly path: string
+  private defaults = [
+    'node_modules',
+    'vendor',
+    'dist',
+    'build',
+    '.cache',
+    '__pycache__',
+    '.venv',
+    '.git',
+  ]
 
-  constructor() {
+  constructor(
+    path: string = join(homedir(), '.config', 'git-station', 'config.json'),
+  ) {
+    this.path = path
     this.loadDefaultConfig()
   }
 
-  private loadDefaultConfig(): void {
-    this.roots = [homedir()]
-    this.ignore = [
-      'node_modules',
-      'vendor',
-      'dist',
-      'build',
-      '.cache',
-      '__pycache__',
-      '.venv',
-    ]
-  }
-
   async loadConfig(): Promise<ConfigLike> {
-    const externalConfig = Bun.env['GIT_STATION_CONFIG']
-    const defaultPath = join(homedir(), '.config', 'git-station', 'config.json')
-    const path = externalConfig ? externalConfig : defaultPath
-
-    const file = Bun.file(path)
+    const file = Bun.file(this.path)
     if (!(await file.exists()))
       return { roots: this.roots, ignore: this.ignore }
 
@@ -51,10 +48,16 @@ export class Config {
       const { roots, ignore } = data as Partial<ConfigLike>
 
       if (roots !== undefined) this.roots = roots
-      if (ignore !== undefined) this.ignore = ignore
+      if (ignore !== undefined)
+        this.ignore = [...new Set([...this.ignore, ...ignore])]
     }
 
     return { roots: this.roots, ignore: this.ignore }
+  }
+
+  private loadDefaultConfig(): void {
+    this.roots = [homedir()]
+    this.ignore = [...this.defaults]
   }
 
   private isInvalidConfig(data: unknown): boolean {
