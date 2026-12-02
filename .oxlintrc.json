@@ -25,7 +25,8 @@
     "typescript/explicit-function-return-type": [
       "error",
       { "allowExpressions": true }
-    ]
+    ],
+    "react/react-in-jsx-scope": "off"
   },
   "options": {
     "denyWarnings": true,
