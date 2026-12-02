@@ -12,7 +12,7 @@
 - [x] t02 — tokens del tema espejando los prototipos (theme.ts) · al importar THEMES, los 8 tokens del PRD tienen sus valores exactos
 - [x] t03 — carga de config con merge: defaults + archivo del usuario (o el archivo que apunta GIT_STATION_CONFIG) · bun test config sale 0: default, override de clave y env var cubiertos
 - [x] t04 — descubrimiento de repos: rutas explícitas y escaneo de raíces · bun test discovery sale 0 contra fixtures con ambos modos
-- [ ] t05 — lectura de estado git por repo: branch, dirty, ahead/behind, detached · bun test status sale 0 contra un fixture repo con los cuatro casos
+- [x] t05 — lectura de estado git por repo: branch, dirty, ahead/behind, detached · bun test status sale 0 contra un fixture repo con los cuatro casos
 - [ ] t06 — app OpenTUI bootea y renderiza el panel Listing con los repos reales de la config · al correr git-station se ve el panel con los repos y su estado, sin mouse
 - [ ] t07 — navegación circular con selección visible · j/k y flechas mueven la selección y wrappean al pasar el final
 - [ ] t08 — búsqueda incremental del Listing · ? activa, filtrar en vivo achica la lista, esc limpia y sale, enter confirma
