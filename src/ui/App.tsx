@@ -1,5 +1,12 @@
-import type { ScrollBoxRenderable } from '@opentui/core'
-import type { ReactNode } from 'react'
+import { ScrollBoxRenderable } from '@opentui/core'
+import { useKeyboard } from '@opentui/react'
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type { RepoStatus } from '../core/status.ts'
 
@@ -25,6 +32,28 @@ export function App(props: { results: RepoRow[] }): ReactNode {
 }
 
 function Panel(props: { repos: RepoRow[] }): ReactNode {
+  const [selected, setSelected] = useState(0)
+  const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
+
+  useKeyboard((key) => {
+    if (key.name === 'j' || key.name === 'down')
+      setSelected((prev) => (prev + 1) % props.repos.length)
+    if (key.name === 'k' || key.name === 'up')
+      setSelected(
+        (prev) => (prev - 1 + props.repos.length) % props.repos.length,
+      )
+  })
+
+  useEffect(() => {
+    if (scrollboxRef.current === null) return
+
+    const path = props.repos[selected]?.path
+
+    if (!path) return
+
+    scrollboxRef.current.scrollChildIntoView(path)
+  }, [selected, props.repos])
+
   return (
     <box
       border
@@ -38,12 +67,14 @@ function Panel(props: { repos: RepoRow[] }): ReactNode {
       <scrollbox
         flexBasis={0}
         flexGrow={1}
-        ref={hideScrollbar}>
+        ref={(sb) => handleScrollbar(sb, scrollboxRef)}>
         {props.repos.map((repo, index) => (
           <Row
+            id={repo.path}
             index={index}
             key={repo.path}
             repo={repo}
+            isSelected={index === selected}
           />
         ))}
       </scrollbox>
@@ -67,8 +98,12 @@ function Band(): ReactNode {
   )
 }
 
-function hideScrollbar(sb: ScrollBoxRenderable | null): void {
+function handleScrollbar(
+  sb: ScrollBoxRenderable | null,
+  ref: RefObject<null | ScrollBoxRenderable>,
+): void {
   if (sb !== null) sb.verticalScrollBar.visible = false
+  ref.current = sb
 }
 
 function Thead(): ReactNode {
@@ -101,41 +136,50 @@ function Thead(): ReactNode {
   )
 }
 
-function Row(props: { index: number; repo: RepoRow }): ReactNode {
+function Row(props: {
+  id: string
+  isSelected: boolean
+  index: number
+  repo: RepoRow
+}): ReactNode {
   return (
     <box
+      id={props.id}
       border={['bottom']}
-      borderColor={THEMES.separator}
-      flexDirection='row'
-      gap={1}
-      paddingX={2}
-      paddingY={1}
-      width='100%'>
+      borderColor={THEMES.separator}>
       <box
-        alignItems='center'
-        justifyContent='center'
-        width={5}>
-        <text fg={THEMES.muted}>
-          {String(props.index + 1).padStart(2, '0')}
-        </text>
-      </box>
-      <box
-        alignItems='center'
-        flexGrow={1}
-        justifyContent='center'>
-        <text>
-          <span fg={THEMES.text}>{props.repo.name}</span>
-          <span fg={THEMES.muted}>
-            {' '}
-            / {props.repo.status.branch ?? 'detached'}
-          </span>
-        </text>
-      </box>
-      <box
-        alignItems='center'
-        justifyContent='center'
-        width={22}>
-        <SyncCell status={props.repo.status} />
+        backgroundColor={props.isSelected ? THEMES.selection : THEMES.surface}
+        width='100%'
+        paddingY={1}
+        paddingX={2}
+        gap={1}
+        flexDirection='row'>
+        <box
+          alignItems='center'
+          justifyContent='center'
+          width={5}>
+          <text fg={THEMES.muted}>
+            {String(props.index + 1).padStart(2, '0')}
+          </text>
+        </box>
+        <box
+          alignItems='center'
+          flexGrow={1}
+          justifyContent='center'>
+          <text>
+            <span fg={THEMES.text}>{props.repo.name}</span>
+            <span fg={THEMES.muted}>
+              {' '}
+              / {props.repo.status.branch ?? 'detached'}
+            </span>
+          </text>
+        </box>
+        <box
+          alignItems='center'
+          justifyContent='center'
+          width={22}>
+          <SyncCell status={props.repo.status} />
+        </box>
       </box>
     </box>
   )
