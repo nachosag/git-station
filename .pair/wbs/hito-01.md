@@ -16,4 +16,4 @@
 - [x] t06 — app OpenTUI bootea y renderiza el panel Listing con los repos reales de la config · al correr git-station se ve el panel con los repos y su estado, sin mouse
 - [x] t07 — navegación circular con selección visible · j/k y flechas mueven la selección y wrappean al pasar el final
 - [x] t08 — búsqueda incremental del Listing · ? activa, filtrar en vivo achica la lista, esc limpia y sale, enter confirma
-- [ ] t09 — salida de la app · q cierra git-station y el proceso termina con exit 0
+- [x] t09 — salida de la app · q cierra git-station y el proceso termina con exit 0
