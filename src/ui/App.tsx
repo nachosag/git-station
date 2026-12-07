@@ -4,19 +4,15 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 
-import type { RepoStatus } from '../core/status.ts'
-
 import { THEMES } from '../theme.ts'
+import { type RepoRow, Row, Thead } from './components/Table.tsx'
 
-export type RepoRow = {
-  path: string
-  name: string
-  status: RepoStatus
-}
+type Modes = 'navigation' | 'typing'
 
 export function App(props: { results: RepoRow[] }): ReactNode {
   return (
@@ -34,25 +30,51 @@ export function App(props: { results: RepoRow[] }): ReactNode {
 function Panel(props: { repos: RepoRow[] }): ReactNode {
   const [selected, setSelected] = useState(0)
   const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
+  const [mode, setMode] = useState<Modes>('navigation')
+  const [query, setQuery] = useState('')
+  const filtered = useMemo(
+    () =>
+      props.repos.filter((repo) =>
+        repo.name.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [query, props.repos],
+  )
 
   useKeyboard((key) => {
-    if (key.name === 'j' || key.name === 'down')
-      setSelected((prev) => (prev + 1) % props.repos.length)
-    if (key.name === 'k' || key.name === 'up')
-      setSelected(
-        (prev) => (prev - 1 + props.repos.length) % props.repos.length,
-      )
+    if (mode === 'typing' && key.name === 'escape') {
+      setMode('navigation')
+      setQuery('')
+      setSelected(0)
+      return
+    }
+    if (mode === 'navigation' && query.length > 0 && key.name === 'escape') {
+      setQuery('')
+      setSelected(0)
+    }
+    if (mode === 'navigation' && key.name === '?') setMode('typing')
+    if (
+      mode === 'navigation' &&
+      (key.name === 'j' || key.name === 'down') &&
+      filtered.length > 0
+    )
+      setSelected((prev) => (prev + 1) % filtered.length)
+    if (
+      mode === 'navigation' &&
+      (key.name === 'k' || key.name === 'up') &&
+      filtered.length > 0
+    )
+      setSelected((prev) => (prev - 1 + filtered.length) % filtered.length)
   })
 
   useEffect(() => {
     if (scrollboxRef.current === null) return
 
-    const path = props.repos[selected]?.path
+    const path = filtered[selected]?.path
 
     if (!path) return
 
     scrollboxRef.current.scrollChildIntoView(path)
-  }, [selected, props.repos])
+  }, [selected, filtered])
 
   return (
     <box
@@ -62,16 +84,22 @@ function Panel(props: { repos: RepoRow[] }): ReactNode {
       flexDirection='column'
       height='94%'
       width='92%'>
-      <Band />
+      <Band
+        query={query}
+        mode={mode}
+        setQuery={setQuery}
+        setMode={setMode}
+        setSelected={setSelected}
+      />
       <Thead />
       <scrollbox
         flexBasis={0}
         flexGrow={1}
         ref={(sb) => handleScrollbar(sb, scrollboxRef)}>
-        {props.repos.map((repo, index) => (
+        {filtered.map((repo, index) => (
           <Row
             id={repo.path}
-            index={index}
+            index={props.repos.indexOf(repo)}
             key={repo.path}
             repo={repo}
             isSelected={index === selected}
@@ -83,17 +111,41 @@ function Panel(props: { repos: RepoRow[] }): ReactNode {
   )
 }
 
-function Band(): ReactNode {
+function Band(props: {
+  query: string
+  mode: Modes
+  setQuery: (value: string) => void
+  setMode: (mode: Modes) => void
+  setSelected: (index: number) => void
+}): ReactNode {
   return (
     <box
+      justifyContent='space-between'
       border={['bottom']}
       borderColor={THEMES.border}
       flexDirection='row'
       paddingX={2}>
       <input
+        textColor={THEMES.attention}
+        flexGrow={1}
         placeholder='search'
         placeholderColor={THEMES.muted}
+        focused={props.mode === 'typing'}
+        cursorColor={THEMES.attention}
+        value={props.query}
+        onInput={(value) => {
+          props.setSelected(0)
+          props.setQuery(value)
+        }}
+        onSubmit={() => props.setMode('navigation')}
       />
+      {props.query.length > 0 || props.mode === 'typing' ? (
+        <text
+          flexShrink={0}
+          fg={THEMES.muted}>
+          cancel: <span fg={THEMES.attention}>esc</span>
+        </text>
+      ) : null}
     </box>
   )
 }
@@ -104,119 +156,6 @@ function handleScrollbar(
 ): void {
   if (sb !== null) sb.verticalScrollBar.visible = false
   ref.current = sb
-}
-
-function Thead(): ReactNode {
-  return (
-    <box
-      flexShrink={0}
-      flexDirection='row'
-      gap={1}
-      paddingX={2}
-      paddingY={1}>
-      <box
-        alignItems='center'
-        justifyContent='center'
-        width={5}>
-        <text fg={THEMES.muted}>#</text>
-      </box>
-      <box
-        alignItems='center'
-        flexGrow={1}
-        justifyContent='center'>
-        <text fg={THEMES.muted}>repo / branch</text>
-      </box>
-      <box
-        alignItems='center'
-        justifyContent='center'
-        width={22}>
-        <text fg={THEMES.muted}>dirty / ahead / behind</text>
-      </box>
-    </box>
-  )
-}
-
-function Row(props: {
-  id: string
-  isSelected: boolean
-  index: number
-  repo: RepoRow
-}): ReactNode {
-  return (
-    <box
-      id={props.id}
-      border={['bottom']}
-      borderColor={THEMES.separator}>
-      <box
-        backgroundColor={props.isSelected ? THEMES.selection : THEMES.surface}
-        width='100%'
-        paddingY={1}
-        paddingX={2}
-        gap={1}
-        flexDirection='row'>
-        <box
-          alignItems='center'
-          justifyContent='center'
-          width={5}>
-          <text fg={THEMES.muted}>
-            {String(props.index + 1).padStart(2, '0')}
-          </text>
-        </box>
-        <box
-          alignItems='center'
-          flexGrow={1}
-          justifyContent='center'>
-          <text>
-            <span fg={THEMES.text}>{props.repo.name}</span>
-            <span fg={THEMES.muted}>
-              {' '}
-              / {props.repo.status.branch ?? 'detached'}
-            </span>
-          </text>
-        </box>
-        <box
-          alignItems='center'
-          justifyContent='center'
-          width={22}>
-          <SyncCell status={props.repo.status} />
-        </box>
-      </box>
-    </box>
-  )
-}
-
-function SyncCell(props: { status: RepoStatus }): ReactNode {
-  const { dirty, ahead, behind } = props.status
-
-  if (!dirty && !ahead && !behind) return null
-
-  return (
-    <text>
-      <Segment
-        content='✱'
-        has={dirty}
-      />
-      <Sep />
-      <Segment
-        content={ahead === null ? '' : `↑${ahead}`}
-        has={Boolean(ahead)}
-      />
-      <Sep />
-      <Segment
-        content={behind === null ? '' : `↓${behind}`}
-        has={Boolean(behind)}
-      />
-    </text>
-  )
-}
-
-function Segment(props: { content: string; has: boolean }): ReactNode {
-  if (props.has) return <span fg={THEMES.attention}>{props.content}</span>
-  return <span fg={THEMES.muted}>—</span>
-}
-
-function Sep(): ReactNode {
-  return <span fg={THEMES.muted}> / </span>
 }
 
 function HintBar(): ReactNode {
