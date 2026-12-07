@@ -1,4 +1,4 @@
-import { ScrollBoxRenderable } from '@opentui/core'
+import { CliRenderer, ScrollBoxRenderable } from '@opentui/core'
 import { useKeyboard } from '@opentui/react'
 import {
   type ReactNode,
@@ -14,7 +14,10 @@ import { type RepoRow, Row, Thead } from './components/Table.tsx'
 
 type Modes = 'navigation' | 'typing'
 
-export function App(props: { results: RepoRow[] }): ReactNode {
+export function App(props: {
+  renderer: CliRenderer
+  results: RepoRow[]
+}): ReactNode {
   return (
     <box
       alignItems='center'
@@ -22,12 +25,15 @@ export function App(props: { results: RepoRow[] }): ReactNode {
       justifyContent='center'
       width='100%'
       backgroundColor={THEMES.backgroundColor}>
-      <Panel repos={props.results} />
+      <Panel
+        repos={props.results}
+        renderer={props.renderer}
+      />
     </box>
   )
 }
 
-function Panel(props: { repos: RepoRow[] }): ReactNode {
+function Panel(props: { repos: RepoRow[]; renderer: CliRenderer }): ReactNode {
   const [selected, setSelected] = useState(0)
   const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
   const [mode, setMode] = useState<Modes>('navigation')
@@ -64,6 +70,8 @@ function Panel(props: { repos: RepoRow[] }): ReactNode {
       filtered.length > 0
     )
       setSelected((prev) => (prev - 1 + filtered.length) % filtered.length)
+    if (mode === 'navigation' && (key.name === 'q' || key.name === 'Q'))
+      props.renderer.destroy()
   })
 
   useEffect(() => {

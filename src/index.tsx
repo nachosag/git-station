@@ -19,4 +19,9 @@ const results = await Promise.all(
 )
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
-createRoot(renderer).render(<App results={results} />)
+createRoot(renderer).render(
+  <App
+    results={results}
+    renderer={renderer}
+  />,
+)
