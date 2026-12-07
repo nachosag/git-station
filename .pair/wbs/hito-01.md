@@ -15,5 +15,5 @@
 - [x] t05 — lectura de estado git por repo: branch, dirty, ahead/behind, detached · bun test status sale 0 contra un fixture repo con los cuatro casos
 - [x] t06 — app OpenTUI bootea y renderiza el panel Listing con los repos reales de la config · al correr git-station se ve el panel con los repos y su estado, sin mouse
 - [x] t07 — navegación circular con selección visible · j/k y flechas mueven la selección y wrappean al pasar el final
-- [ ] t08 — búsqueda incremental del Listing · ? activa, filtrar en vivo achica la lista, esc limpia y sale, enter confirma
+- [x] t08 — búsqueda incremental del Listing · ? activa, filtrar en vivo achica la lista, esc limpia y sale, enter confirma
 - [ ] t09 — salida de la app · q cierra git-station y el proceso termina con exit 0
