@@ -15,9 +15,11 @@
 - [ ] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
 - [ ] t15 — esc vuelve al Listing sin perder la selección
 
-## Diseño
+## Plan
 
 ### t10
+
+Verificación: al presionar enter con el search inactivo se ve el stub del Detail mostrando el path del repo seleccionado
 
 Enfoque elegido: aprender (se mantiene). Se gana el contexto de por qué las cosas fallan; se pierde calidad inmediata y se bancan los refactors cuando toquen.
 
@@ -41,4 +43,18 @@ Fronteras: se toca `src/ui/App.tsx` (estado `repo` y `page`, tipo `View`, mapa d
 
 Herramientas: ninguna nueva; `useState` y `useKeyboard` ya están en uso.
 
-Check: al presionar enter con el search inactivo se ve el stub del Detail mostrando el path del repo seleccionado
+### t11 — lectura de archivos por grupo: staged, unstaged, untracked
+
+Idea: tres comandos dedicados (git diff --cached, git diff, git ls-files --others --exclude-standard) parseados con -z a un objeto de tres listas de { path, mark, oldPath }.
+Motivo: prefiere la idea B por sencillez.
+Decisiones:
+- Tres listas en vez de una plana: el grupo es la lista y t13 aplana al armar el cursor.
+- Parseo con -z porque sin -z git escuotea y escapa en octal los paths con acentos, y de-quotear es trabajo extra.
+- Rename: readFiles devuelve oldPath y el render de t12 compone viejo -> nuevo; mark es la primera letra de R100.
+- status.ts no se toca: readFiles es independiente de readStatus aunque eso sume procesos.
+- Fixture armado con gitOk; helper nuevo solo cuando haya una segunda hoja que lo use.
+Verificación: código — bun test files sale 0:
+  un archivo staged, uno unstaged y uno untracked caen cada uno en su lista, con la marca que da git
+  un archivo con cambios en el índice y en el worktree aparece en las dos listas a la vez
+  un rename llega con sus dos paths y un path con espacios y acentos llega intacto
+  repo limpio devuelve las tres listas vacías
