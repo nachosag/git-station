@@ -9,7 +9,7 @@
 ### Hojas
 
 - [x] t10 — enter del Listing abre el Detail del repo seleccionado
-- [ ] t11 — lectura de archivos por grupo: staged, unstaged, untracked
+- [x] t11 — lectura de archivos por grupo: staged, unstaged, untracked
 - [ ] t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
 - [ ] t13 — cursor único que cruza los grupos con wrap
 - [ ] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
