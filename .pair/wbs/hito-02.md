@@ -10,7 +10,7 @@
 
 - [x] t10 — enter del Listing abre el Detail del repo seleccionado
 - [x] t11 — lectura de archivos por grupo: staged, unstaged, untracked
-- [ ] t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
+- [x] t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
 - [ ] t13 — cursor único que cruza los grupos con wrap
 - [ ] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
 - [ ] t15 — esc vuelve al Listing sin perder la selección
@@ -58,3 +58,21 @@ Verificación: código — bun test files sale 0:
   un archivo con cambios en el índice y en el worktree aparece en las dos listas a la vez
   un rename llega con sus dos paths y un path con espacios y acentos llega intacto
   repo limpio devuelve las tres listas vacías
+
+### t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
+
+Idea: tres secciones inline en un solo Detail.tsx — meta arriba y las tres listas de readFiles renderizadas con .map directo en el JSX, sin componentes nuevos (si al escribirlo queda muy largo, se extrae un Group a criterio del momento).
+Motivo: eligió la A por sencillez; t12 es render estático y no necesita piezas que t13/t14 todavía no enseñaron a usar.
+Desvío: se extrajo `Group` (previsto por la idea), más `HintBar` como componente compartido con Listing y la carga de `readFiles` antes del enter (`onEnter` async en App). El segundo uso real de la línea de hints justificó el componente compartido y la carga previa evita renderizar con datos a medio llegar; la verificación no cambia.
+Decisiones:
+- Grupo sin archivos no se renderiza: mostrar `grupo (0)` es ruido en un repo tranquilo.
+- Path abreviado con ~ cuando vive bajo $HOME, como el prototipo (`~/vaults/college`).
+- Meta izquierda sin upstream muestra `branch` solo, y `detached` en detached HEAD; el prototipo no cubre el caso.
+- La meta derecha `↑ n / ↓ n` entra en t12: el dato ya viaja en repo.status y el prototipo la tiene.
+- La línea de hints entra en t12 como estática, aunque los hints de move y back mentir hasta t13/t15; completa el marco visual del panel.
+- Rename se compone `viejo → nuevo` en la fila (decisión de t11).
+Verificación: visual — correr bun dev, entrar con enter a un repo con los tres grupos poblados y comparar contra prototipes/Detail.html:
+  1. la meta muestra `branch → upstream`, el path con ~ y los tres grupos con título, contador y marks alineados igual que el prototipo
+  2. en un repo sin untracked, el grupo untracked no aparece (y lo mismo con los otros dos)
+  3. un rename se ve como `viejo → nuevo` y el repo limpio no muestra ningún grupo
+  4. un repo en detached HEAD no se cuelga y muestra su meta
