@@ -31,6 +31,7 @@ describe('readStatus', () => {
       dirty: false,
       ahead: 0,
       behind: 0,
+      upstream: 'origin/main',
     })
   })
 
@@ -60,6 +61,7 @@ describe('readStatus', () => {
       dirty: false,
       ahead: null,
       behind: null,
+      upstream: null,
     })
   })
 

@@ -10,9 +10,8 @@ import {
   useState,
 } from 'react'
 
-import type { View } from '../App.tsx'
-
 import { THEMES } from '../../theme.ts'
+import { HintBar } from '../components/HintBar.tsx'
 import { type RepoRow, Row, Thead } from '../components/Table.tsx'
 
 type Modes = 'navigation' | 'typing'
@@ -20,12 +19,14 @@ type Modes = 'navigation' | 'typing'
 export function Listing(props: {
   repos: RepoRow[]
   renderer: CliRenderer
-  onEnter: { setPage: (view: View) => void; setRepo: (repo: RepoRow) => void }
+  onEnter: (repo: RepoRow) => Promise<void>
 }): ReactNode {
   const [selected, setSelected] = useState(0)
-  const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
   const [mode, setMode] = useState<Modes>('navigation')
   const [query, setQuery] = useState('')
+
+  const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
+
   const filtered = useMemo(
     () =>
       props.repos.filter((r) =>
@@ -53,8 +54,7 @@ export function Listing(props: {
     )
       setSelected((prev) => (prev + 1) % filtered.length)
     if (mode === 'navigation' && key.name === 'return' && filtered[selected]) {
-      props.onEnter.setRepo(filtered[selected])
-      props.onEnter.setPage('detail')
+      props.onEnter(filtered[selected])
     }
     if (
       mode === 'navigation' &&
@@ -106,7 +106,14 @@ export function Listing(props: {
           />
         ))}
       </scrollbox>
-      <HintBar />
+      <HintBar
+        hints={[
+          { action: 'move', key: '↑↓' },
+          { action: 'open', key: 'enter' },
+          { action: 'search', key: '?' },
+          { action: 'quit', key: 'q' },
+        ]}
+      />
     </box>
   )
 }
@@ -156,28 +163,4 @@ function handleScrollbar(
 ): void {
   if (sb !== null) sb.verticalScrollBar.visible = false
   ref.current = sb
-}
-
-function HintBar(): ReactNode {
-  return (
-    <box
-      border={['top']}
-      borderColor={THEMES.border}
-      flexDirection='row'
-      justifyContent='space-between'
-      paddingX={2}>
-      <text fg={THEMES.muted}>
-        move: <span fg={THEMES.attention}>↑↓</span>
-      </text>
-      <text fg={THEMES.muted}>
-        open: <span fg={THEMES.attention}>enter</span>
-      </text>
-      <text fg={THEMES.muted}>
-        search: <span fg={THEMES.attention}>?</span>
-      </text>
-      <text fg={THEMES.muted}>
-        quit: <span fg={THEMES.attention}>q</span>
-      </text>
-    </box>
-  )
 }

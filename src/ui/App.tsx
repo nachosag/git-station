@@ -1,6 +1,7 @@
 import { CliRenderer } from '@opentui/core'
 import { type ReactNode, useState } from 'react'
 
+import { type RepoFiles, readFiles } from '../core/files.ts'
 import { THEMES } from '../theme.ts'
 import { type RepoRow } from './components/Table.tsx'
 import { Detail } from './pages/Detail.tsx'
@@ -14,15 +15,33 @@ export function App(props: {
 }): ReactNode {
   const [repo, setRepo] = useState<RepoRow | null>(null)
   const [page, setPage] = useState<View>('listing')
+  const [files, setFiles] = useState<RepoFiles | null>(null)
+
+  const enter = async (r: RepoRow): Promise<void> => {
+    try {
+      const f = await readFiles(r.path)
+      setRepo(r)
+      setFiles(f)
+      setPage('detail')
+    } catch (error) {
+      console.error(error)
+    }
+  }
+
   const pages: Record<View, ReactNode> = {
     listing: (
       <Listing
         renderer={props.renderer}
         repos={props.results}
-        onEnter={{ setPage, setRepo }}
+        onEnter={enter}
       />
     ),
-    detail: <Detail repo={repo} />,
+    detail: (
+      <Detail
+        repo={repo}
+        files={files}
+      />
+    ),
   } as const
 
   return (
