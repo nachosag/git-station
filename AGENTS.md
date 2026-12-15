@@ -48,7 +48,14 @@ No hay CI, ni pre-commit hooks, ni `bunfig.toml`: el gate sos vos corriéndolo.
   local sin usar rompe `typecheck`, no `lint`.
 - oxlint usa `denyWarnings: true`: un solo warning (ej. `no-explicit-any`) hace fallar
   el lint. `explicit-function-return-type` es error: anotá el retorno de cada función.
-- oxfmt ordena imports y `package.json`: no ordenes a mano, corré `bun run fmt`.
+- checker y formatter son de Bun: typecheck es `bun check --no-script` y formatter es
+  `bun fmt` (config en `bunfig.toml` `[fmt]`). El `--no-script` es obligatorio: los
+  scripts `check`/`lint` de package.json tienen precedencia y te secuestran el comando.
+- `bun fmt` ordena imports y `package.json`: no ordenes a mano, corré `bun run fmt`.
+- `bun fmt` ordena specifiers case-insensitive; oxlint `sort-imports` quedó con
+  `ignoreCase: true` para no pelearse. Cuando Bun 1.5 traiga `bun lint`, migrar oxlint
+  (lee el `.oxlintrc.json` directo) y usar `--max-warnings=0` para no perder el
+  `denyWarnings`.
 
 ## Convenciones
 

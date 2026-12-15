@@ -17,7 +17,10 @@
   "rules": {
     "no-unused-vars": "off",
     "max-lines-per-function": ["warn", { "max": 200 }],
-    "sort-imports": ["error", { "ignoreDeclarationSort": true }],
+    "sort-imports": [
+      "error",
+      { "ignoreDeclarationSort": true, "ignoreCase": true }
+    ],
     "eqeqeq": "error",
     "prefer-const": "error",
     "import/no-cycle": "error",

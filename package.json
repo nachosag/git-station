@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "bun run src/index.tsx",
     "dev:watch": "bun run --watch src/index.tsx",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "lint": "oxlint",
-    "fmt": "oxfmt",
-    "fmt:check": "oxfmt --check",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check",
     "check": "bun run lint && bun run typecheck",
     "test": "bun test"
   },
@@ -21,7 +21,6 @@
   "devDependencies": {
     "@types/bun": "1.4.5",
     "@types/react": "19.3.3",
-    "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "typescript": "7.0.2"
   },

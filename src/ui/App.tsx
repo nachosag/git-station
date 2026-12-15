@@ -1,7 +1,7 @@
 import { CliRenderer } from '@opentui/core'
 import { type ReactNode, useState } from 'react'
 
-import { type RepoFiles, readFiles } from '../core/files.ts'
+import { readFiles, type RepoFiles } from '../core/files.ts'
 import { THEMES } from '../theme.ts'
 import { type RepoRow } from './components/Table.tsx'
 import { Detail } from './pages/Detail.tsx'
