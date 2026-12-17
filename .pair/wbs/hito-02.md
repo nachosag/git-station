@@ -11,7 +11,7 @@
 - [x] t10 — enter del Listing abre el Detail del repo seleccionado
 - [x] t11 — lectura de archivos por grupo: staged, unstaged, untracked
 - [x] t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
-- [ ] t13 — cursor único que cruza los grupos con wrap
+- [x] t13 — cursor único que cruza los grupos con wrap
 - [ ] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
 - [ ] t15 — esc vuelve al Listing sin perder la selección
 
@@ -76,3 +76,41 @@ Verificación: visual — correr bun dev, entrar con enter a un repo con los tre
   2. en un repo sin untracked, el grupo untracked no aparece (y lo mismo con los otros dos)
   3. un rename se ve como `viejo → nuevo` y el repo limpio no muestra ningún grupo
   4. un repo en detached HEAD no se cuelga y muestra su meta
+
+### t13 — cursor único que cruza los grupos con wrap
+
+Enunciado:
+El Detail muestra hasta tres grupos de archivos (staged, unstaged, untracked) y hoy no tiene cursor: no tiene teclado ni fila resaltada. Hace falta un único cursor que recorra todos los archivos como si fueran una sola lista, cruzando de un grupo al otro sin salto, con wrap en los extremos.
+
+Ejemplo: staged tiene A y B; unstaged tiene C; untracked tiene D y E. La lista es [A, B, C, D, E]. Con el cursor en E, bajar lleva a A; con el cursor en A, subir lleva a E. Desde B, bajar lleva a C, que está en otro grupo.
+
+Restricciones:
+
+- Teclas `j`/`k` y flechas, igual que el Listing.
+- Repo sin archivos: no hay cursor y las teclas no hacen nada.
+- Un mismo path puede estar en dos grupos a la vez: para el cursor son dos filas distintas.
+- Fuera de esta hoja: `space` (t14), `esc` (t15).
+- La línea de hints del Detail se saca en esta hoja: sus hints (`space`, `p`, `g`, `esc`, `q`) todavía no hacen nada.
+
+Follow up:
+Idea: A, índice plano. Los grupos se aplanan en una sola lista donde cada fila recuerda su grupo, y el cursor es la posición en esa lista, como en el Listing.
+
+    filas = grupos con archivos, aplanados; cada fila guarda su grupo y su archivo
+    cursor = posición en filas (de 0 a filas.length - 1)
+    bajar: cursor = (cursor + 1) % filas.length
+    subir: cursor = (cursor - 1 + filas.length) % filas.length
+    una fila está seleccionada cuando su posición == cursor
+
+Decisiones:
+- Índice plano con prioridad en que se entienda: si el refresco de t14 mueve archivos de grupo y desubica el índice, se refactoriza en t14.
+- Repo sin archivos: sin cursor y teclas sin efecto, igual que el Listing con la lista vacía.
+- Al abrir, el cursor arranca en el primer archivo, como el prototipo.
+- El scroll sigue al cursor como en el Listing, con un `id` que junta grupo y path para que un path repetido no choque.
+
+Verificación: visual — correr `bun dev`, entrar con enter a un repo con archivos en los tres grupos y comparar contra `prototipes/Detail.html`:
+  1. al abrir, solo la primera fila de staged está resaltada
+  2. bajar con `↓` y con `j` pasa de la última fila de staged a la primera de unstaged, y de unstaged a untracked, sin saltearse filas
+  3. con el cursor en la última fila, bajar vuelve a la primera; con el cursor en la primera, subir va a la última
+  4. no hay línea de hints abajo del Detail
+  5. en un repo con más archivos de los que entran en pantalla, bajar hasta el final hace scroll y la fila resaltada queda a la vista
+  6. en un repo sin archivos no hay nada resaltado y las flechas no hacen nada ni tiran error
