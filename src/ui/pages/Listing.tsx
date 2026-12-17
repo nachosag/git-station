@@ -157,7 +157,7 @@ function Band(props: {
   )
 }
 
-function handleScrollbar(
+export function handleScrollbar(
   sb: ScrollBoxRenderable | null,
   ref: RefObject<null | ScrollBoxRenderable>,
 ): void {

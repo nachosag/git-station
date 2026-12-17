@@ -28,7 +28,7 @@ sobre OpenTUI. No hay server, daemon ni base de datos: solo git local.
 
 | Qué                                            | Comando                                                     |
 | ---------------------------------------------- | ----------------------------------------------------------- |
-| Gate de la WBS: lint + typecheck, en ese orden | `bun run check`                                             |
+| Gate de la WBS: lint + typecheck, en ese orden | `bun run gate`                                              |
 | Todo el suite                                  | `bun test`                                                  |
 | Un solo archivo de test                        | `bun test config` (filtro por nombre; no hay script `test`) |
 | Formatear / verificar formato                  | `bun run fmt` / `bun run fmt:check`                         |
@@ -50,7 +50,8 @@ No hay CI, ni pre-commit hooks, ni `bunfig.toml`: el gate sos vos corriéndolo.
   el lint. `explicit-function-return-type` es error: anotá el retorno de cada función.
 - checker y formatter son de Bun: typecheck es `bun check --no-script` y formatter es
   `bun fmt` (config en `bunfig.toml` `[fmt]`). El `--no-script` es obligatorio: los
-  scripts `check`/`lint` de package.json tienen precedencia y te secuestran el comando.
+  scripts de package.json con el mismo nombre que un comando de Bun (como `lint`)
+  tienen precedencia y te secuestran el comando; el script del gate se llama `gate`.
 - `bun fmt` ordena imports y `package.json`: no ordenes a mano, corré `bun run fmt`.
 - `bun fmt` ordena specifiers case-insensitive; oxlint `sort-imports` quedó con
   `ignoreCase: true` para no pelearse. Cuando Bun 1.5 traiga `bun lint`, migrar oxlint

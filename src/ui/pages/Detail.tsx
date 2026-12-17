@@ -1,32 +1,70 @@
-import type { ReactNode } from 'react'
+import type { ScrollBoxRenderable } from '@opentui/core'
 
+import { useKeyboard } from '@opentui/react'
 import { homedir } from 'os'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { FileEntry, RepoFiles } from '../../core/files.ts'
 import type { RepoRow } from '../components/Table.tsx'
 
 import { THEMES } from '../../theme.ts'
 import { HintBar } from '../components/HintBar.tsx'
+import { handleScrollbar } from './Listing.tsx'
 
 type Label = 'unstaged' | 'untracked' | 'staged'
 type GroupObj = {
   label: Label
   entries: FileEntry[]
 }
+type Row = {
+  group: Label
+  file: FileEntry
+}
 
 export function Detail(props: {
   repo: RepoRow | null
   files: RepoFiles | null
 }): ReactNode {
+  const [selected, setSelected] = useState<number>(0)
+  const rowRef = useRef<ScrollBoxRenderable | null>(null)
+
+  const { groups, rows } = useMemo(() => {
+    const all: GroupObj[] = props.files
+      ? [
+          { label: 'staged', entries: props.files.staged },
+          { label: 'unstaged', entries: props.files.unstaged },
+          { label: 'untracked', entries: props.files.untracked },
+        ]
+      : []
+    const filtered = all.filter((g) => g.entries.length > 0)
+    const flat: Row[] = filtered.flatMap((g) =>
+      g.entries.map((file) => ({ group: g.label, file })),
+    )
+    return { groups: filtered, rows: flat }
+  }, [props.files])
+
+  useKeyboard((key) => {
+    if (rows.length === 0) return
+    if (key.name === 'j' || key.name === 'down')
+      setSelected((prev) => (prev + 1) % rows.length)
+
+    if (key.name === 'k' || key.name === 'up')
+      setSelected((prev) => (prev - 1 + rows.length) % rows.length)
+  })
+
+  useEffect(() => {
+    if (rowRef.current === null) return
+
+    if (!rows[selected]) return
+
+    const path = rows[selected].file.path
+    const group = rows[selected].group
+    const id = `${group}:${path}`
+
+    rowRef.current.scrollChildIntoView(id)
+  }, [selected, rows])
+
   if (!props.repo || !props.files) return
-
-  const all: GroupObj[] = [
-    { label: 'staged', entries: props.files.staged },
-    { label: 'unstaged', entries: props.files.unstaged },
-    { label: 'untracked', entries: props.files.untracked },
-  ]
-
-  const groups = all.filter((g) => g.entries.length > 0)
 
   return (
     <box
@@ -38,10 +76,13 @@ export function Detail(props: {
       width='92%'>
       <Metadata repo={props.repo} />
       <scrollbox
+        ref={(sb) => handleScrollbar(sb, rowRef)}
         flexBasis={0}
         flexGrow={1}>
         {groups.map((g, i) => (
           <Group
+            offset={rows.findIndex((r) => r.group === g.label)}
+            selected={selected}
             key={g.label}
             group={g.entries}
             label={g.label}
@@ -64,6 +105,8 @@ export function Detail(props: {
 }
 
 function Group(props: {
+  offset: number
+  selected: number
   group: FileEntry[]
   label: Label
   isLast: boolean
@@ -73,22 +116,51 @@ function Group(props: {
       border={props.isLast ? [] : ['bottom']}
       borderColor={THEMES.separator}
       gap={1}
-      paddingY={1}
-      paddingX={2}>
-      <text fg={THEMES.muted}>
-        {props.label} ({props.group.length})
-      </text>
-      {props.group.map((file) => (
-        <box
-          gap={2}
-          flexDirection='row'
-          key={file.path}>
-          <text fg={THEMES.attention}>{file.mark}</text>
-          <text>
-            {file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
-          </text>
-        </box>
+      paddingY={1}>
+      <box paddingX={2}>
+        <text fg={THEMES.muted}>
+          {props.label} ({props.group.length})
+        </text>
+      </box>
+      {props.group.map((file, index) => (
+        <Entry
+          id={`${props.label}:${file.path}`}
+          key={file.path}
+          selected={props.selected}
+          offset={props.offset}
+          index={index}
+          file={file}
+        />
       ))}
+    </box>
+  )
+}
+
+function Entry(props: {
+  id: string
+  selected: number
+  offset: number
+  index: number
+  file: FileEntry
+}): ReactNode {
+  return (
+    <box
+      id={props.id}
+      backgroundColor={
+        props.selected === props.offset + props.index
+          ? THEMES.selection
+          : THEMES.surface
+      }
+      gap={2}
+      paddingX={2}
+      paddingY={1}
+      flexDirection='row'>
+      <text fg={THEMES.attention}>{props.file.mark}</text>
+      <text>
+        {props.file.oldPath
+          ? `${props.file.oldPath} → ${props.file.path}`
+          : props.file.path}
+      </text>
     </box>
   )
 }

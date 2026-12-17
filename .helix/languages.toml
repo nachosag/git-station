@@ -1,0 +1,64 @@
+# oxlint como LSP para Helix: diagnostics (source = oxlint) + code actions.
+#
+# `bunx` resuelve al oxlint del repo (node_modules, el mismo que corre
+# `bun run check`), no al de mise global. Helix resuelve `command` por PATH y no
+# expande rutas relativas, por eso bunx y no ./node_modules/.bin/oxlint.
+#
+# vtsls (hereda command y config de ~/.config/helix/languages.toml: no lo
+# redeclares acá o pisás el config global entero). Trae su propio TypeScript
+# 5.9.3 con tsserver.js: el typescript 7.0.2 del repo es el compilador nativo y
+# no tiene tsserver.js, por eso typescript-language-server caía a un TS 4.9.5
+# viejo y marcaba errores falsos.
+#
+# OJO: `language-servers` de proyecto REEMPLAZA la lista heredada, no la amplía.
+# Hay que listar todos los servers que el proyecto necesita.
+#
+# Formatter: el de Bun (`bun fmt`), no oxfmt. Pisa el `formatter` heredado del
+# global; `auto-format = true` sigue viniendo de ahí (escalar que no tocamos).
+# --no-script es obligatorio: si mañana el script `fmt` de package.json hace
+# otra cosa, sin ese flag bun lo ejecutaría en vez del formatter y rompería el
+# pipe de Helix.
+
+[language-server.oxlint]
+command = "bunx"
+args = ["oxlint", "--lsp"]
+
+[[language]]
+name = "typescript"
+language-servers = ["vtsls", "oxlint"]
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.ts",
+] }
+
+[[language]]
+name = "tsx"
+language-servers = ["vtsls", "oxlint"]
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.tsx",
+] }
+
+[[language]]
+name = "javascript"
+language-servers = ["vtsls", "oxlint"]
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.js",
+] }
+
+[[language]]
+name = "jsx"
+language-servers = ["vtsls", "oxlint"]
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.jsx",
+] }
