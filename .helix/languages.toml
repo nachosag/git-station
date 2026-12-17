@@ -1,27 +1,31 @@
-# oxlint como LSP para Helix: diagnostics (source = oxlint) + code actions.
+# Wiring de Helix para este repo: los mismos binarios que el gate (`bun run gate`).
 #
-# `bunx` resuelve al oxlint del repo (node_modules, el mismo que corre
-# `bun run check`), no al de mise global. Helix resuelve `command` por PATH y no
-# expande rutas relativas, por eso bunx y no ./node_modules/.bin/oxlint.
+#   oxlint  -> `mise x --quiet -- oxlint --lsp` (1.95.0 pinneado en mise.toml)
+#   vtsls   -> heredado de ~/.config/helix/languages.toml (`mise x --quiet -- vtsls --stdio`)
+#   format  -> `bun fmt --no-script --stdin-filepath <file>`
 #
-# vtsls (hereda command y config de ~/.config/helix/languages.toml: no lo
-# redeclares acá o pisás el config global entero). Trae su propio TypeScript
-# 5.9.3 con tsserver.js: el typescript 7.0.2 del repo es el compilador nativo y
-# no tiene tsserver.js, por eso typescript-language-server caía a un TS 4.9.5
-# viejo y marcaba errores falsos.
+# oxlint: ya no es devDependency; sale de mise.toml ("npm:oxlint" = "1.95.0").
+# Se invoca con `mise x` y no con `oxlint` pelado para que resuelva el pin del
+# proyecto aunque Helix se haya abierto desde otro directorio.
+#
+# vtsls: NO redeclares [language-server.vtsls] acá o pisás el config global entero.
+# Trae su propio TypeScript 5.9.3 con tsserver.js. Bun no tiene LSP propio:
+# `bun check` no se puede enchufar a Helix (sí el gate de la terminal).
 #
 # OJO: `language-servers` de proyecto REEMPLAZA la lista heredada, no la amplía.
-# Hay que listar todos los servers que el proyecto necesita.
+# Los lenguajes que no declaran `language-servers` heredan los del builtin/global.
 #
-# Formatter: el de Bun (`bun fmt`), no oxfmt. Pisa el `formatter` heredado del
-# global; `auto-format = true` sigue viniendo de ahí (escalar que no tocamos).
-# --no-script es obligatorio: si mañana el script `fmt` de package.json hace
-# otra cosa, sin ese flag bun lo ejecutaría en vez del formatter y rompería el
-# pipe de Helix.
+# Formatter: `bun fmt` con `--no-script` obligatorio (si no, bun ejecuta el script
+# "fmt" de package.json en vez del formatter y rompe el pipe stdin->stdout).
+# Lee bunfig.toml [fmt]; `auto-format = true` viene heredado del global.
+#
+# Editar este archivo cambia el hash de .helix/ y deja el trust stale:
+# después de tocarlo hay que dar `:workspace-trust` en Helix (eso refresca el
+# config y reinicia los LSPs solo).
 
 [language-server.oxlint]
-command = "bunx"
-args = ["oxlint", "--lsp"]
+command = "mise"
+args = ["x", "--quiet", "--", "oxlint", "--lsp"]
 
 [[language]]
 name = "typescript"
@@ -61,4 +65,68 @@ formatter = { command = "bun", args = [
   "--no-script",
   "--stdin-filepath",
   "file.jsx",
+] }
+
+[[language]]
+name = "json"
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.json",
+] }
+
+[[language]]
+name = "jsonc"
+# tsconfig.json; bun.lock también es jsonc para Helix: ojo con guardarlo.
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "tsconfig.json",
+] }
+
+[[language]]
+name = "yaml"
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.yaml",
+] }
+
+[[language]]
+name = "toml"
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.toml",
+] }
+
+[[language]]
+name = "markdown"
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.md",
+] }
+
+[[language]]
+name = "css"
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.css",
+] }
+
+[[language]]
+name = "html"
+formatter = { command = "bun", args = [
+  "fmt",
+  "--no-script",
+  "--stdin-filepath",
+  "file.html",
 ] }
