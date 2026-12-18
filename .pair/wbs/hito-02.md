@@ -13,7 +13,7 @@
 - [x] t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
 - [x] t13 — cursor único que cruza los grupos con wrap
 - [x] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
-- [ ] t15 — esc vuelve al Listing sin perder la selección
+- [x] t15 — esc vuelve al Listing sin perder la selección
 - [ ] t16 — toggle del console overlay con una tecla y su hint en la HintBar
 
 ## Plan
@@ -158,6 +158,37 @@ Verificación: código + visual — tests de la escritura con fixture y una pasa
     3. el cursor se queda sobre el mismo archivo después de cada space
     4. el hint de space dice `unstage` sobre staged y `stage` sobre el resto
     5. en un repo sin archivos, space no hace nada ni tira error
+
+### t15 — esc vuelve al Listing sin perder la selección
+
+Enunciado:
+El Detail ya se abre con `enter` y deja stagear archivos, pero no tiene vuelta: una vez adentro, la única salida es matar el proceso. `esc` tiene que volver al Listing, y el Listing tiene que reencontrarse tal como se lo dejó: la misma fila resaltada sobre el mismo repo que se abrió y la búsqueda todavía aplicada, con su texto en el campo.
+
+Ejemplo: en el Listing, con la búsqueda `git` escrita, el cursor está en el segundo resultado y esa fila es `mi-app`; se aprieta `enter` y se abre el Detail de `mi-app`. Al apretar `esc` en el Detail, se vuelve al Listing con el filtro `git` todavía puesto, la lista filtrada y el cursor sobre `mi-app`.
+
+Restricciones:
+
+- El Listing vuelve en modo navegación: en el Listing la búsqueda se confirma con `enter` antes de abrir el Detail, así que al volver no hay campo de texto recibiendo teclas.
+- `esc` en el Listing sigue haciendo lo suyo (limpia la búsqueda y sale de `typing`), sin cambios.
+- Si no había búsqueda escrita, el Listing vuelve con la lista completa y la fila del repo abierto resaltada.
+- El scroll no se guarda aparte: al volver, la fila resaltada queda a la vista.
+- Fuera de esta hoja: `p` y el ActionPanel, `q` y el resto de las teclas del Detail.
+
+Follow up:
+Idea: A — el estado que tiene que sobrevivir al desmonte sube a `App`, que es el componente que no se desmonta; `Listing` pasa a recibir la selección y la búsqueda como props y deja de ser dueño de ese estado.
+Decisiones:
+- La selección se guarda en App como índice (`selected`), no como path: la query se conserva, así que la lista filtrada al volver es la misma y el índice sigue apuntando al mismo repo.
+- `mode` no sube a App: al entrar al Detail el Listing ya estaba en modo navegación, y al volver arranca en navegación.
+- La query sube a App junto con la selección: el Listing vuelve con el filtro aplicado y el texto en el campo.
+- El handler de `esc` vive en Detail y llama a un `onBack` que App usa para volver a `listing`: mismo patrón que onEnter/onRefresh y la tecla vive con la pantalla.
+- `esc` se ignora mientras hay un write en vuelo: evita volver a mitad del refresco de stage/unstage.
+
+Verificación: visual — correr `bun dev`, entrar y volver entre Listing y Detail:
+  1. en el Listing escribir `?` y filtrar (ej. `git`), mover el cursor hasta un repo y apretar `enter`: se abre su Detail; apretar `esc` y volver: el campo sigue con el texto, la lista sigue filtrada y la fila resaltada es la del mismo repo
+  2. desde esa vuelta, `enter` abre otra vez el Detail del mismo repo
+  3. sin búsqueda (o después de limpiarla con `esc` en el Listing), entrar a un repo y volver con `esc`: la lista está completa y la fila del repo abierto es la resaltada
+  4. `esc` en el Listing con búsqueda activa sigue limpiando el filtro y saliendo de `typing`, como antes
+  5. en el Detail, `space` sobre un archivo y `esc` enseguida: ese `esc` no vuelve todavía; cuando el archivo ya se movió de grupo, `esc` vuelve al Listing sin error
 
 ### t16 — toggle del console overlay con una tecla y su hint en la HintBar
 
