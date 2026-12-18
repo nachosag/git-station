@@ -12,8 +12,9 @@
 - [x] t11 — lectura de archivos por grupo: staged, unstaged, untracked
 - [x] t12 — render del Detail: meta branch → upstream, path y grupos con título y contador
 - [x] t13 — cursor único que cruza los grupos con wrap
-- [ ] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
+- [x] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
 - [ ] t15 — esc vuelve al Listing sin perder la selección
+- [ ] t16 — toggle del console overlay con una tecla y su hint en la HintBar
 
 ## Plan
 
@@ -114,3 +115,50 @@ Verificación: visual — correr `bun dev`, entrar con enter a un repo con archi
   4. no hay línea de hints abajo del Detail
   5. en un repo con más archivos de los que entran en pantalla, bajar hasta el final hace scroll y la fila resaltada queda a la vista
   6. en un repo sin archivos no hay nada resaltado y las flechas no hacen nada ni tiran error
+
+### t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
+
+Enunciado:
+El Detail ya muestra los grupos (staged, unstaged, untracked) y tiene un cursor que los cruza, pero `space` no hace nada. Hace falta que `space` stagee o destagee el archivo bajo el cursor según el grupo al que pertenece la fila, y que el Detail vuelva a mostrar el estado real del repo después del write.
+
+Ejemplo: en unstaged hay `b.txt` modificado; con el cursor sobre esa fila, `space` la stagea y al refrescar la fila aparece en staged (quizás con otra marca) y deja de estar en unstaged. Si el cursor está sobre una fila de staged, `space` la destagea y la fila vuelve a unstaged o untracked según corresponda. Si está sobre untracked, `space` la stagea.
+
+Restricciones:
+
+- `space` es el único write de la app en este hito: no hay commit, ni discard, ni stage all.
+- Un path puede estar en dos grupos a la vez (staged y unstaged): la acción depende del grupo de la fila del cursor, no solo del path.
+- Repo sin archivos: `space` no hace nada ni tira error.
+- Paths con espacios y acentos tienen que sobrevivir al comando.
+- Detached HEAD tiene que funcionar igual que una rama normal.
+- Fuera de esta hoja: `esc` (t15), `p` y el ActionPanel.
+- La línea de hints del Detail está en el código con el texto fijo `unstage: space`; el prototipo la adapta por grupo (`unstage` sobre staged, `stage` sobre el resto).
+
+Follow up:
+Idea: B — la escritura vive en `src/core/files.ts` como función que usa `runGit` y se testea con fixture de git; el Detail la llama en el handler de `space` y pide el refresco a App.
+Decisiones:
+- Destagear con `git restore --staged -- <paths>`: es el comando explícito para sacar del índice.
+- Rename staged: al destagear se pasan los dos paths (oldPath y path) para deshacer el rename completo.
+- El refresco lo hace App: Detail recibe `onRefresh: () => Promise<void>` que relee readFiles y setea files.
+- El hint de space se adapta por grupo del cursor (`unstage` en staged, `stage` en el resto), como el prototipo.
+- El cursor sigue al archivo tras el refresco: se busca su path en las filas nuevas (si está en dos grupos, el primero donde aparezca) y si no aparece se clampa el índice anterior.
+- `space` ignorado mientras hay un write en vuelo: evita writes y refrescos apilados.
+- Si el write falla: no se refresca y se loguea con `console.error(error)`, que OpenTUI captura en su console overlay oculto (no mancha la pantalla).
+- Unborn HEAD (repo sin commits) no se maneja aparte: destagear ahí falla y se loguea como cualquier error; `space` sobre staged no hace nada.
+
+Verificación: código + visual — tests de la escritura con fixture y una pasada a mano por la TUI
+  código (bun test files):
+    - stagear un archivo de unstaged lo saca de unstaged y lo pone en staged
+    - destagear un archivo de staged lo devuelve a unstaged; si era nuevo (marca A) vuelve a untracked
+    - destagear un rename staged (con oldPath) lo devuelve entero a unstaged
+    - un path con espacios y acentos se stagea y se destagea sin romperse
+    - el fallo de git se propaga como error y no deja el estado a medias
+  visual (bun dev, entrar a un repo con los tres grupos y comparar con prototipes/Detail.html):
+    1. space sobre una fila de unstaged la mueve a staged y cambian los dos contadores
+    2. space sobre una fila de staged la destagea y la fila vuelve a unstaged (o a untracked si era nueva)
+    3. el cursor se queda sobre el mismo archivo después de cada space
+    4. el hint de space dice `unstage` sobre staged y `stage` sobre el resto
+    5. en un repo sin archivos, space no hace nada ni tira error
+
+### t16 — toggle del console overlay con una tecla y su hint en la HintBar
+
+Verificación: (falta)
