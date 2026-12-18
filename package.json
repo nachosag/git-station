@@ -7,10 +7,11 @@
     "dev": "bun run src/index.tsx",
     "dev:watch": "bun run --watch src/index.tsx",
     "typecheck": "bun check --no-script",
+    "hints": "bun scripts/hints.ts",
     "lint": "oxlint",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
-    "gate": "bun run lint && bun check --no-script",
+    "gate": "bun run lint && bun check --no-script && bun run hints",
     "test": "bun test"
   },
   "dependencies": {

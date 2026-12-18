@@ -28,6 +28,16 @@ export function App(props: {
     }
   }
 
+  const refresh = async (): Promise<void> => {
+    if (!repo) return
+
+    try {
+      setFiles(await readFiles(repo.path))
+    } catch (error) {
+      console.error(error)
+    }
+  }
+
   const pages: Record<View, ReactNode> = {
     listing: (
       <Listing
@@ -40,6 +50,7 @@ export function App(props: {
       <Detail
         repo={repo}
         files={files}
+        onRefresh={refresh}
       />
     ),
   } as const

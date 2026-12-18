@@ -50,6 +50,20 @@ function parseNameStatus(raw: string): FileEntry[] {
   return entries
 }
 
+export async function stageFile(repo: string, path: string): Promise<void> {
+  await gitOutput(repo, ['add', '--', path])
+}
+
+export async function unstageFile(
+  repo: string,
+  path: string,
+  oldPath?: string,
+): Promise<void> {
+  const paths = oldPath === undefined ? [path] : [oldPath, path]
+
+  await gitOutput(repo, ['restore', '--staged', '--', ...paths])
+}
+
 export async function readFiles(repo: string): Promise<RepoFiles> {
   const [staged, unstaged, untracked] = await Promise.all([
     gitOutput(repo, ['diff', '--cached', '-z', '--name-status']),

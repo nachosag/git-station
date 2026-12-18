@@ -4,9 +4,14 @@ import { useKeyboard } from '@opentui/react'
 import { homedir } from 'os'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { FileEntry, RepoFiles } from '../../core/files.ts'
 import type { RepoRow } from '../components/Table.tsx'
 
+import {
+  type FileEntry,
+  type RepoFiles,
+  stageFile,
+  unstageFile,
+} from '../../core/files.ts'
 import { THEMES } from '../../theme.ts'
 import { HintBar } from '../components/HintBar.tsx'
 import { handleScrollbar } from './Listing.tsx'
@@ -24,9 +29,12 @@ type Row = {
 export function Detail(props: {
   repo: RepoRow | null
   files: RepoFiles | null
+  onRefresh: () => Promise<void>
 }): ReactNode {
   const [selected, setSelected] = useState<number>(0)
   const rowRef = useRef<ScrollBoxRenderable | null>(null)
+  const writing = useRef<boolean>(false)
+  const followPath = useRef<string | null>(null)
 
   const { groups, rows } = useMemo(() => {
     const all: GroupObj[] = props.files
@@ -43,6 +51,32 @@ export function Detail(props: {
     return { groups: filtered, rows: flat }
   }, [props.files])
 
+  const toggleStage = async (): Promise<void> => {
+    if (writing.current || !props.repo) return
+
+    const row = rows[selected]
+    if (!row) return
+
+    writing.current = true
+    const entry = row.file
+    followPath.current = entry.path
+
+    try {
+      if (row.group === 'staged') {
+        await unstageFile(props.repo.path, entry.path, entry.oldPath)
+      } else {
+        await stageFile(props.repo.path, entry.path)
+      }
+
+      await props.onRefresh()
+    } catch (error) {
+      followPath.current = null
+      console.error(error)
+    } finally {
+      writing.current = false
+    }
+  }
+
   useKeyboard((key) => {
     if (rows.length === 0) return
     if (key.name === 'j' || key.name === 'down')
@@ -50,7 +84,20 @@ export function Detail(props: {
 
     if (key.name === 'k' || key.name === 'up')
       setSelected((prev) => (prev - 1 + rows.length) % rows.length)
+
+    if (key.name === 'space') void toggleStage()
   })
+
+  useEffect(() => {
+    const target = followPath.current
+    if (target === null) return
+
+    followPath.current = null
+    const next = rows.findIndex((r) => r.file.path === target)
+    setSelected((prev) =>
+      next === -1 ? Math.max(0, Math.min(prev, rows.length - 1)) : next,
+    )
+  }, [rows])
 
   useEffect(() => {
     if (rowRef.current === null) return
@@ -65,6 +112,8 @@ export function Detail(props: {
   }, [selected, rows])
 
   if (!props.repo || !props.files) return
+
+  const spaceAction = rows[selected]?.group === 'staged' ? 'unstage' : 'stage'
 
   return (
     <box
@@ -93,7 +142,7 @@ export function Detail(props: {
       <HintBar
         hints={[
           { action: 'move', key: '↑↓' },
-          { action: 'unstage', key: 'space' },
+          { action: spaceAction, key: 'space' },
           { action: 'panel', key: 'p' },
           { action: 'graph', key: 'g' },
           { action: 'back', key: 'esc' },
