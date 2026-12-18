@@ -20,10 +20,13 @@ export function Listing(props: {
   repos: RepoRow[]
   renderer: CliRenderer
   onEnter: (repo: RepoRow) => Promise<void>
+  selected: number
+  setSelected: (index: number) => void
+  query: string
+  setQuery: (value: string) => void
 }): ReactNode {
-  const [selected, setSelected] = useState(0)
   const [mode, setMode] = useState<Modes>('navigation')
-  const [query, setQuery] = useState('')
+  const { query, selected, setQuery, setSelected } = props
 
   const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
 
@@ -52,7 +55,7 @@ export function Listing(props: {
       (key.name === 'j' || key.name === 'down') &&
       filtered.length > 0
     )
-      setSelected((prev) => (prev + 1) % filtered.length)
+      setSelected((selected + 1) % filtered.length)
     if (mode === 'navigation' && key.name === 'return' && filtered[selected]) {
       props.onEnter(filtered[selected])
     }
@@ -61,7 +64,7 @@ export function Listing(props: {
       (key.name === 'k' || key.name === 'up') &&
       filtered.length > 0
     )
-      setSelected((prev) => (prev - 1 + filtered.length) % filtered.length)
+      setSelected((selected - 1 + filtered.length) % filtered.length)
     if (mode === 'navigation' && (key.name === 'q' || key.name === 'Q'))
       props.renderer.destroy()
   })

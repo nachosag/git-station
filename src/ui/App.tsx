@@ -16,6 +16,8 @@ export function App(props: {
   const [repo, setRepo] = useState<RepoRow | null>(null)
   const [page, setPage] = useState<View>('listing')
   const [files, setFiles] = useState<RepoFiles | null>(null)
+  const [selected, setSelected] = useState(0)
+  const [query, setQuery] = useState('')
 
   const enter = async (r: RepoRow): Promise<void> => {
     try {
@@ -38,19 +40,27 @@ export function App(props: {
     }
   }
 
+  const back = (): void => setPage('listing')
+
   const pages: Record<View, ReactNode> = {
     listing: (
       <Listing
         renderer={props.renderer}
         repos={props.results}
         onEnter={enter}
+        selected={selected}
+        setSelected={setSelected}
+        query={query}
+        setQuery={setQuery}
       />
     ),
     detail: (
       <Detail
         repo={repo}
         files={files}
+        renderer={props.renderer}
         onRefresh={refresh}
+        onBack={back}
       />
     ),
   } as const

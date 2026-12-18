@@ -1,4 +1,4 @@
-import type { ScrollBoxRenderable } from '@opentui/core'
+import type { CliRenderer, ScrollBoxRenderable } from '@opentui/core'
 
 import { useKeyboard } from '@opentui/react'
 import { homedir } from 'os'
@@ -29,7 +29,9 @@ type Row = {
 export function Detail(props: {
   repo: RepoRow | null
   files: RepoFiles | null
+  renderer: CliRenderer
   onRefresh: () => Promise<void>
+  onBack: () => void
 }): ReactNode {
   const [selected, setSelected] = useState<number>(0)
   const rowRef = useRef<ScrollBoxRenderable | null>(null)
@@ -78,6 +80,17 @@ export function Detail(props: {
   }
 
   useKeyboard((key) => {
+    if (key.name === 'escape') {
+      if (writing.current) return
+      props.onBack()
+      return
+    }
+
+    if (key.name === 'q' || key.name === 'Q') {
+      props.renderer.destroy()
+      return
+    }
+
     if (rows.length === 0) return
     if (key.name === 'j' || key.name === 'down')
       setSelected((prev) => (prev + 1) % rows.length)
