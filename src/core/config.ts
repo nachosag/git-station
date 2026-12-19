@@ -42,14 +42,14 @@ export class Config {
       return { roots: this.roots, ignore: this.ignore }
     }
 
-    if (this.isInvalidConfig(data)) {
-      this.loadDefaultConfig()
-    } else {
-      const { roots, ignore } = data as Partial<ConfigLike>
+    if (this.isValidConfig(data)) {
+      const { roots, ignore } = data
 
       if (roots !== undefined) this.roots = roots
       if (ignore !== undefined)
         this.ignore = [...new Set([...this.ignore, ...ignore])]
+    } else {
+      this.loadDefaultConfig()
     }
 
     return { roots: this.roots, ignore: this.ignore }
@@ -60,18 +60,19 @@ export class Config {
     this.ignore = [...this.defaults]
   }
 
-  private isInvalidConfig(data: unknown): boolean {
-    if (typeof data !== 'object' || data === null) return true
+  private isValidConfig(data: unknown): data is Partial<ConfigLike> {
+    if (typeof data !== 'object' || data === null) return false
 
-    const { roots, ignore } = data as Partial<ConfigLike>
+    const roots = 'roots' in data ? data.roots : undefined
+    const ignore = 'ignore' in data ? data.ignore : undefined
 
-    if (roots !== undefined && !this.isArrayOfStrings(roots)) return true
-    if (ignore !== undefined && !this.isArrayOfStrings(ignore)) return true
+    if (roots !== undefined && !this.isArrayOfStrings(roots)) return false
+    if (ignore !== undefined && !this.isArrayOfStrings(ignore)) return false
 
-    return false
+    return true
   }
 
-  private isArrayOfStrings(value: unknown): boolean {
+  private isArrayOfStrings(value: unknown): value is string[] {
     return Array.isArray(value) && value.every((v) => typeof v === 'string')
   }
 }

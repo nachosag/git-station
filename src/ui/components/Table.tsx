@@ -92,7 +92,12 @@ export function Row(props: {
 function SyncCell(props: { status: RepoStatus }): ReactNode {
   const { dirty, ahead, behind } = props.status
 
-  if (!dirty && !ahead && !behind) return null
+  if (
+    !dirty &&
+    (ahead === null || ahead === 0) &&
+    (behind === null || behind === 0)
+  )
+    return null
 
   return (
     <text>

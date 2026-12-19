@@ -204,7 +204,7 @@ describe('unstageFile', () => {
     await Bun.write(join(repo, 'c.txt'), 'nuevo')
     await gitOk(repo, 'add', 'c.txt')
 
-    expect(unstageFile(repo, 'no-existe.txt')).rejects.toThrow()
+    await expect(unstageFile(repo, 'no-existe.txt')).rejects.toThrow()
 
     expect(await readFiles(repo)).toEqual({
       staged: [{ path: 'c.txt', mark: 'A' }],

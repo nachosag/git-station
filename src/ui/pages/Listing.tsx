@@ -57,7 +57,7 @@ export function Listing(props: {
     )
       setSelected((selected + 1) % filtered.length)
     if (mode === 'navigation' && key.name === 'return' && filtered[selected]) {
-      props.onEnter(filtered[selected])
+      void props.onEnter(filtered[selected])
     }
     if (
       mode === 'navigation' &&
@@ -74,7 +74,7 @@ export function Listing(props: {
 
     const path = filtered[selected]?.path
 
-    if (!path) return
+    if (path === undefined || path === '') return
 
     scrollboxRef.current.scrollChildIntoView(path)
   }, [selected, filtered])
@@ -98,7 +98,9 @@ export function Listing(props: {
       <scrollbox
         flexBasis={0}
         flexGrow={1}
-        ref={(sb) => handleScrollbar(sb, scrollboxRef)}>
+        ref={(sb) => {
+          handleScrollbar(sb, scrollboxRef)
+        }}>
         {filtered.map((r, index) => (
           <Row
             id={r.path}
@@ -147,7 +149,9 @@ function Band(props: {
           props.setSelected(0)
           props.setQuery(value)
         }}
-        onSubmit={() => props.setMode('navigation')}
+        onSubmit={() => {
+          props.setMode('navigation')
+        }}
       />
       {props.query.length > 0 || props.mode === 'typing' ? (
         <text

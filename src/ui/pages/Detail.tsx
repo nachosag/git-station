@@ -124,7 +124,7 @@ export function Detail(props: {
     rowRef.current.scrollChildIntoView(id)
   }, [selected, rows])
 
-  if (!props.repo || !props.files) return
+  if (!props.repo || !props.files) return null
 
   const spaceAction = rows[selected]?.group === 'staged' ? 'unstage' : 'stage'
 
@@ -138,7 +138,9 @@ export function Detail(props: {
       width='92%'>
       <Metadata repo={props.repo} />
       <scrollbox
-        ref={(sb) => handleScrollbar(sb, rowRef)}
+        ref={(sb) => {
+          handleScrollbar(sb, rowRef)
+        }}
         flexBasis={0}
         flexGrow={1}>
         {groups.map((g, i) => (
@@ -219,7 +221,7 @@ function Entry(props: {
       flexDirection='row'>
       <text fg={THEMES.attention}>{props.file.mark}</text>
       <text>
-        {props.file.oldPath
+        {props.file.oldPath !== undefined && props.file.oldPath !== ''
           ? `${props.file.oldPath} → ${props.file.path}`
           : props.file.path}
       </text>
@@ -278,9 +280,10 @@ function formatCenter(path: string): string {
 }
 
 function formatLeft(branch: string | null, upstream: string | null): string {
-  if (!branch) return 'detached'
+  if (branch === null || branch === '') return 'detached'
 
-  const upstreamLabel = upstream ? ' → ' + upstream : ''
+  const upstreamLabel =
+    upstream !== null && upstream !== '' ? ' → ' + upstream : ''
 
   return `${branch}${upstreamLabel}`
 }

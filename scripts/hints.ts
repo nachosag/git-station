@@ -1,14 +1,20 @@
 import ts from 'typescript'
 
 const root = process.cwd()
-const configPath = ts.findConfigFile(root, ts.sys.fileExists, 'tsconfig.json')
+const configPath = ts.findConfigFile(
+  root,
+  (path) => ts.sys.fileExists(path),
+  'tsconfig.json',
+)
 
 if (configPath === undefined) {
   console.error('no se encontró tsconfig.json')
   process.exit(1)
 }
 
-const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
+const configFile = ts.readConfigFile(configPath, (path) =>
+  ts.sys.readFile(path),
+)
 const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, root)
 
 const host: ts.LanguageServiceHost = {

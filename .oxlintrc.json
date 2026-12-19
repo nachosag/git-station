@@ -29,6 +29,7 @@
       "error",
       { "allowExpressions": true }
     ],
+    "typescript/prefer-readonly-parameter-types": "off",
     "react/react-in-jsx-scope": "off"
   },
   "options": {

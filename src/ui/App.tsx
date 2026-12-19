@@ -40,7 +40,9 @@ export function App(props: {
     }
   }
 
-  const back = (): void => setPage('listing')
+  const back = (): void => {
+    setPage('listing')
+  }
 
   const pages: Record<View, ReactNode> = {
     listing: (
