@@ -14,7 +14,7 @@
 - [x] t13 — cursor único que cruza los grupos con wrap
 - [x] t14 — space hace stage/unstage según el grupo del cursor y refresca el estado
 - [x] t15 — esc vuelve al Listing sin perder la selección
-- [ ] t16 — toggle del console overlay con una tecla y su hint en la HintBar
+- [x] t16 — toggle del console overlay con una tecla y su hint en la HintBar
 
 ## Plan
 
@@ -192,4 +192,39 @@ Verificación: visual — correr `bun dev`, entrar y volver entre Listing y Deta
 
 ### t16 — toggle del console overlay con una tecla y su hint en la HintBar
 
-Verificación: (falta)
+Enunciado:
+En Listing (modo navegación) y en Detail, `c` abre el console overlay de OpenTUI y `c` lo vuelve a cerrar, devolviendo la pantalla a la normalidad. El overlay es el mismo que ya captura los `console.error` de App y Detail. Mientras el overlay está visible, la pantalla de abajo no responde a ninguna tecla salvo `c`: `j`/`k`, `space`, `esc`, `q`, `?` y `enter` quedan inertes. En Listing en modo `typing`, la `c` escribe en el campo de búsqueda y no toca el overlay. Las dos HintBar muestran el hint `console: c` antes de `quit`.
+
+Ejemplo: en Listing en navegación se aprieta `c` y aparece el overlay abajo con los logs capturados; `j` y `enter` no mueven la selección ni abren Detail; `c` lo oculta y el Listing vuelve a responder. Si con el overlay abierto se apretó `esc` (que desenfoca el overlay pero no lo oculta), la pantalla sigue inerte y una `c` lo oculta y vuelve al modo normal.
+
+Restricciones:
+
+- Fuera de esta hoja: ActionPanel, `p` y cualquier otra tecla.
+- El `q` de Listing y Detail sigue cerrando la app cuando el overlay no está visible.
+- El hint va en las dos HintBar, con el formato `acción: tecla` del PRD.
+
+Follow up:
+Idea: la tecla vive en cada pantalla con su `useKeyboard` existente, no en App; cada handler chequea `renderer.console.visible` y llama a `hide()` o `show()` según corresponda, y el hint `console: c` se suma a la lista `hints` de Listing y de Detail (antes de `quit`).
+
+    en el useKeyboard de la pantalla:
+      si key.name == 'c' y (en Listing: mode == 'navigation'):
+        si renderer.console.visible: renderer.console.hide()
+        si no: renderer.console.show()
+        return
+      si renderer.console.visible: return   // el overlay es dueño del teclado
+
+    HintBar: sumar { action: 'console', key: 'c' } antes de { action: 'quit', key: 'q' }
+
+Decisiones:
+- La tecla vive en cada pantalla y no en App: sigue el patrón de las teclas actuales y cada pantalla ya tiene `useKeyboard`.
+- `hide()`/`show()` según `renderer.console.visible` en vez de `renderer.console.toggle()`: tras un `esc` el overlay queda visible y desenfocado y `toggle()` re-enfocaría; así `c` siempre cierra y vuelve al modo normal.
+- Guard por `renderer.console.visible` en las dos pantallas: el console no frena la propagación de teclas, así que sin el guard `space`, `q`, `esc` y `j`/`k` actuarían debajo del overlay.
+- En Listing la `c` solo togglea en modo `navigation`: en `typing` la `c` se escribe en la búsqueda y el overlay no se abre.
+- Hint `console: c` antes de `quit` en las dos HintBar: `quit` cierra la línea y el orden queda parejo.
+
+Verificación: visual — correr `bun dev` y probar las dos pantallas:
+  1. en Listing en navegación, la HintBar muestra `console: c` antes de `quit`; apretar `c` abre el overlay abajo (30% de la terminal) con los logs capturados
+  2. con el overlay abierto, `j`/`k`, `enter` y `q` no mueven la selección, no abren Detail ni cierran la app; `c` oculta el overlay y Listing vuelve a responder
+  3. en Listing, `?` y escribir una query con `c` (ej. `config`): la `c` aparece en el campo y el overlay no se abre; `esc` sale de `typing`
+  4. entrar a un repo: la HintBar del Detail muestra `console: c` antes de `quit`; `c` abre el overlay; `space` y `esc` no stagean ni vuelven al Listing; `esc` desenfoca el overlay y la pantalla sigue inerte; `c` oculta el overlay y Detail vuelve a responder (`space` stagea, `esc` vuelve)
+  5. tras cerrar con `c` en cualquiera de las dos pantallas, las teclas normales (incluida `q`) vuelven a funcionar
