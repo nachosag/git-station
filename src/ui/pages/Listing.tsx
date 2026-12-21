@@ -39,32 +39,46 @@ export function Listing(props: {
   )
 
   useKeyboard((key) => {
+    if (mode === 'navigation' && (key.name === 'c' || key.name === 'C')) {
+      if (props.renderer.console.visible) props.renderer.console.hide()
+      else props.renderer.console.show()
+      return
+    }
+
+    if (props.renderer.console.visible) return
+
     if (mode === 'typing' && key.name === 'escape') {
       setMode('navigation')
       setQuery('')
       setSelected(0)
       return
     }
+
     if (mode === 'navigation' && query.length > 0 && key.name === 'escape') {
       setQuery('')
       setSelected(0)
     }
+
     if (mode === 'navigation' && key.name === '?') setMode('typing')
+
     if (
       mode === 'navigation' &&
       (key.name === 'j' || key.name === 'down') &&
       filtered.length > 0
     )
       setSelected((selected + 1) % filtered.length)
+
     if (mode === 'navigation' && key.name === 'return' && filtered[selected]) {
       void props.onEnter(filtered[selected])
     }
+
     if (
       mode === 'navigation' &&
       (key.name === 'k' || key.name === 'up') &&
       filtered.length > 0
     )
       setSelected((selected - 1 + filtered.length) % filtered.length)
+
     if (mode === 'navigation' && (key.name === 'q' || key.name === 'Q'))
       props.renderer.destroy()
   })
@@ -116,6 +130,7 @@ export function Listing(props: {
           { action: 'move', key: '↑↓' },
           { action: 'open', key: 'enter' },
           { action: 'search', key: '?' },
+          { action: 'console', key: 'c' },
           { action: 'quit', key: 'q' },
         ]}
       />

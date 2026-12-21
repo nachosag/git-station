@@ -80,6 +80,14 @@ export function Detail(props: {
   }
 
   useKeyboard((key) => {
+    if (key.name === 'c' || key.name === 'C') {
+      if (props.renderer.console.visible) props.renderer.console.hide()
+      else props.renderer.console.show()
+      return
+    }
+
+    if (props.renderer.console.visible) return
+
     if (key.name === 'escape') {
       if (writing.current) return
       props.onBack()
@@ -161,6 +169,7 @@ export function Detail(props: {
           { action: 'panel', key: 'p' },
           { action: 'graph', key: 'g' },
           { action: 'back', key: 'esc' },
+          { action: 'console', key: 'c' },
           { action: 'quit', key: 'q' },
         ]}
       />
