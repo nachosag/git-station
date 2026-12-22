@@ -13,6 +13,7 @@ import {
 } from '../actions.ts'
 import { Band } from '../components/Band.tsx'
 import { HintBar } from '../components/HintBar.tsx'
+import { useSearch } from '../hooks/useSearch.ts'
 import { THEMES } from '../theme.ts'
 import { handleScrollbar } from './Listing.tsx'
 
@@ -25,6 +26,7 @@ export function Panel(props: {
 }): ReactNode {
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const search = useSearch()
 
   const categories = CATEGORIES.filter((category) => {
     if (category === 'repo') return true
@@ -32,16 +34,54 @@ export function Panel(props: {
     return props.groups.includes(category)
   })
 
+  const q = search.query.trim().toLowerCase()
   const visibles = categories.flatMap((category) =>
-    ACTIONS.filter((a) => a.category === category),
+    ACTIONS.filter(
+      (a) =>
+        a.category === category &&
+        (q === '' || a.label.toLowerCase().includes(q)),
+    ),
+  )
+  const categoriasVisibles = categories.filter((category) =>
+    visibles.some((a) => a.category === category),
   )
   const efectivo = visibles.find((a) => a.id === selected) ?? visibles[0]
 
+  const clearSearch = (): void => {
+    search.clear()
+    setSelected(null)
+  }
+
   useKeyboard((key) => {
+    if (
+      search.mode === 'navigation' &&
+      key.name === 'c' &&
+      key.sequence === 'c'
+    ) {
+      if (props.renderer.console.visible) props.renderer.console.hide()
+      else props.renderer.console.show()
+      return
+    }
+
     if (props.renderer.console.visible) return
+
+    if (search.mode === 'typing') {
+      if (key.name === 'escape') clearSearch()
+      return
+    }
 
     if (key.name === 'x') {
       props.onClose()
+      return
+    }
+
+    if (key.name === '?') {
+      search.start()
+      return
+    }
+
+    if (key.name === 'escape') {
+      if (search.query.length > 0) clearSearch()
       return
     }
 
@@ -61,12 +101,12 @@ export function Panel(props: {
     const scroll = scrollRef.current
     if (efectivo === undefined || scroll === null) return
 
-    const first = ACTIONS.find((a) => a.category === efectivo.category)
+    const first = visibles.find((a) => a.category === efectivo.category)
     if (first?.id === efectivo.id) {
       scroll.scrollChildIntoView(`cat:${efectivo.category}`)
     }
     scroll.scrollChildIntoView(efectivo.id)
-  }, [efectivo])
+  }, [efectivo, visibles])
 
   return (
     <box
@@ -86,10 +126,15 @@ export function Panel(props: {
         height='86%'
         width='62%'>
         <Band
-          focused={false}
-          query=''
-          onInput={() => {}}
-          onSubmit={() => {}}
+          focused={search.mode === 'typing'}
+          query={search.query}
+          onInput={(value) => {
+            search.setQuery(value)
+            setSelected(null)
+          }}
+          onSubmit={() => {
+            search.confirm()
+          }}
         />
         <scrollbox
           flexBasis={0}
@@ -97,10 +142,11 @@ export function Panel(props: {
           ref={(sb) => {
             handleScrollbar(sb, scrollRef)
           }}>
-          {categories.map((category, index) => (
+          {categoriasVisibles.map((category, index) => (
             <CategoryRow
               key={category}
               category={category}
+              actions={visibles.filter((a) => a.category === category)}
               selectedId={efectivo?.id}
               file={props.file}
               isFirst={index === 0}
@@ -124,12 +170,11 @@ export function Panel(props: {
 
 function CategoryRow(props: {
   category: Category
+  actions: readonly Action[]
   selectedId: string | undefined
   file: FileEntry | null
   isFirst: boolean
 }): ReactNode {
-  const actions = ACTIONS.filter((a) => a.category === props.category)
-
   return (
     <box
       id={`cat:${props.category}`}
@@ -153,7 +198,7 @@ function CategoryRow(props: {
           <text fg={THEMES.attention}>{props.category}</text>
         </box>
       )}
-      {actions.map((action) => (
+      {props.actions.map((action) => (
         <ActionRow
           key={action.id}
           action={action}

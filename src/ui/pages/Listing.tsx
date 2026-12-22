@@ -9,15 +9,13 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
 } from 'react'
 
 import { Band } from '../components/Band.tsx'
 import { HintBar } from '../components/HintBar.tsx'
 import { type RepoRow, Row, Thead } from '../components/Table.tsx'
+import { useSearch } from '../hooks/useSearch.ts'
 import { THEMES } from '../theme.ts'
-
-type Modes = 'navigation' | 'typing'
 
 export function Listing(props: {
   repos: RepoRow[]
@@ -28,8 +26,11 @@ export function Listing(props: {
   query: string
   setQuery: (value: string) => void
 }): ReactNode {
-  const [mode, setMode] = useState<Modes>('navigation')
-  const { query, selected, setQuery, setSelected } = props
+  const { mode, query, setQuery, start, confirm, clear } = useSearch({
+    query: props.query,
+    onQueryChange: props.setQuery,
+  })
+  const { selected, setSelected } = props
 
   const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
 
@@ -50,19 +51,13 @@ export function Listing(props: {
 
     if (props.renderer.console.visible) return
 
-    if (mode === 'typing' && key.name === 'escape') {
-      setMode('navigation')
-      setQuery('')
+    if (key.name === 'escape' && (mode === 'typing' || query.length > 0)) {
+      clear()
       setSelected(0)
       return
     }
 
-    if (mode === 'navigation' && query.length > 0 && key.name === 'escape') {
-      setQuery('')
-      setSelected(0)
-    }
-
-    if (mode === 'navigation' && key.name === '?') setMode('typing')
+    if (mode === 'navigation' && key.name === '?') start()
 
     if (
       mode === 'navigation' &&
@@ -111,9 +106,7 @@ export function Listing(props: {
           setSelected(0)
           setQuery(value)
         }}
-        onSubmit={() => {
-          setMode('navigation')
-        }}
+        onSubmit={confirm}
       />
       <Thead />
       <scrollbox
