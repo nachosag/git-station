@@ -26,6 +26,7 @@ export function Panel(props: {
 }): ReactNode {
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [showDesc, setShowDesc] = useState(false)
   const search = useSearch()
 
   const categories = CATEGORIES.filter((category) => {
@@ -82,6 +83,11 @@ export function Panel(props: {
 
     if (key.name === 'escape') {
       if (search.query.length > 0) clearSearch()
+      return
+    }
+
+    if (key.name === '+') {
+      setShowDesc((value) => !value)
       return
     }
 
@@ -150,6 +156,7 @@ export function Panel(props: {
               selectedId={efectivo?.id}
               file={props.file}
               isFirst={index === 0}
+              showDesc={showDesc}
             />
           ))}
         </scrollbox>
@@ -157,7 +164,7 @@ export function Panel(props: {
           hints={[
             { action: 'move', key: '↑↓' },
             { action: 'search', key: '?' },
-            { action: 'describe', key: '+' },
+            { action: showDesc ? 'hide' : 'describe', key: '+' },
             { action: 'run', key: 'enter' },
             { action: 'console', key: 'c' },
             { action: 'close', key: 'x' },
@@ -174,6 +181,7 @@ function CategoryRow(props: {
   selectedId: string | undefined
   file: FileEntry | null
   isFirst: boolean
+  showDesc: boolean
 }): ReactNode {
   return (
     <box
@@ -203,27 +211,58 @@ function CategoryRow(props: {
           key={action.id}
           action={action}
           isSelected={props.selectedId === action.id}
+          showDesc={props.showDesc}
         />
       ))}
     </box>
   )
 }
 
-function ActionRow(props: { action: Action; isSelected: boolean }): ReactNode {
+function ActionRow(props: {
+  action: Action
+  isSelected: boolean
+  showDesc: boolean
+}): ReactNode {
+  const label = (
+    <text fg={props.action.danger === true ? THEMES.warning : THEMES.text}>
+      {props.action.label}
+    </text>
+  )
+  const key =
+    props.action.key === undefined ? null : (
+      <text fg={THEMES.attention}>{props.action.key}</text>
+    )
+  const background = props.isSelected ? THEMES.selection : THEMES.surface
+
+  if (!props.showDesc || props.action.desc === undefined) {
+    return (
+      <box
+        id={props.action.id}
+        backgroundColor={background}
+        justifyContent='space-between'
+        flexDirection='row'
+        paddingX={2}
+        paddingY={1}>
+        {label}
+        {key}
+      </box>
+    )
+  }
+
   return (
     <box
       id={props.action.id}
-      backgroundColor={props.isSelected ? THEMES.selection : THEMES.surface}
-      justifyContent='space-between'
-      flexDirection='row'
+      backgroundColor={background}
+      flexDirection='column'
       paddingX={2}
       paddingY={1}>
-      <text fg={props.action.danger === true ? THEMES.warning : THEMES.text}>
-        {props.action.label}
-      </text>
-      {props.action.key === undefined ? null : (
-        <text fg={THEMES.attention}>{props.action.key}</text>
-      )}
+      <box
+        justifyContent='space-between'
+        flexDirection='row'>
+        {label}
+        {key}
+      </box>
+      <text fg={THEMES.muted}>{props.action.desc}</text>
     </box>
   )
 }
