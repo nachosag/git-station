@@ -21,7 +21,7 @@ Paleta flotante centrada, con categorías, teclas rápidas donde existen y las d
 
 | Categoría | Acciones |
 | --- | --- |
-| staged | **commit (c)** · unstage all |
+| staged | **commit (C)** · unstage all |
 | unstaged | stage all (s) |
 | untracked | stage all |
 | repo | fetch (f) · pull (p) · push (P) · refresh status |
@@ -32,7 +32,7 @@ Paleta flotante centrada, con categorías, teclas rápidas donde existen y las d
 
 ## Commit in-app
 
-- Al elegir `commit (c)`, se abre un **input inline dentro del panel** (patrón visual del search: banda superior).
+- Al elegir `commit (C)`, se abre un **input inline dentro del panel** (patrón visual del search: banda superior).
 - Mensaje de **una línea**, sin longitud máxima arbitraria (se muestra truncado si no entra).
 - `enter` confirma y committea; `esc` cancela sin efectos. Sin confirmación extra: `enter` es la confirmación.
 
