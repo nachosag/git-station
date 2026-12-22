@@ -2,17 +2,20 @@ import type { CliRenderer, ScrollBoxRenderable } from '@opentui/core'
 
 import { useKeyboard } from '@opentui/react'
 import {
+  type Dispatch,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 
-import { THEMES } from '../../theme.ts'
+import { Band } from '../components/Band.tsx'
 import { HintBar } from '../components/HintBar.tsx'
 import { type RepoRow, Row, Thead } from '../components/Table.tsx'
+import { THEMES } from '../theme.ts'
 
 type Modes = 'navigation' | 'typing'
 
@@ -21,7 +24,7 @@ export function Listing(props: {
   renderer: CliRenderer
   onEnter: (repo: RepoRow) => Promise<void>
   selected: number
-  setSelected: (index: number) => void
+  setSelected: Dispatch<SetStateAction<number>>
   query: string
   setQuery: (value: string) => void
 }): ReactNode {
@@ -66,7 +69,7 @@ export function Listing(props: {
       (key.name === 'j' || key.name === 'down') &&
       filtered.length > 0
     )
-      setSelected((selected + 1) % filtered.length)
+      setSelected((prev) => (prev + 1) % filtered.length)
 
     if (mode === 'navigation' && key.name === 'return' && filtered[selected]) {
       void props.onEnter(filtered[selected])
@@ -77,7 +80,7 @@ export function Listing(props: {
       (key.name === 'k' || key.name === 'up') &&
       filtered.length > 0
     )
-      setSelected((selected - 1 + filtered.length) % filtered.length)
+      setSelected((prev) => (prev - 1 + filtered.length) % filtered.length)
 
     if (mode === 'navigation' && (key.name === 'q' || key.name === 'Q'))
       props.renderer.destroy()
@@ -102,11 +105,15 @@ export function Listing(props: {
       height='94%'
       width='92%'>
       <Band
+        focused={mode === 'typing'}
         query={query}
-        mode={mode}
-        setQuery={setQuery}
-        setMode={setMode}
-        setSelected={setSelected}
+        onInput={(value) => {
+          setSelected(0)
+          setQuery(value)
+        }}
+        onSubmit={() => {
+          setMode('navigation')
+        }}
       />
       <Thead />
       <scrollbox
@@ -134,47 +141,6 @@ export function Listing(props: {
           { action: 'quit', key: 'q' },
         ]}
       />
-    </box>
-  )
-}
-
-function Band(props: {
-  query: string
-  mode: Modes
-  setQuery: (value: string) => void
-  setMode: (mode: Modes) => void
-  setSelected: (index: number) => void
-}): ReactNode {
-  return (
-    <box
-      justifyContent='space-between'
-      border={['bottom']}
-      borderColor={THEMES.border}
-      flexDirection='row'
-      paddingX={2}>
-      <input
-        textColor={THEMES.attention}
-        flexGrow={1}
-        placeholder='search'
-        placeholderColor={THEMES.muted}
-        focused={props.mode === 'typing'}
-        cursorColor={THEMES.attention}
-        value={props.query}
-        onInput={(value) => {
-          props.setSelected(0)
-          props.setQuery(value)
-        }}
-        onSubmit={() => {
-          props.setMode('navigation')
-        }}
-      />
-      {props.query.length > 0 || props.mode === 'typing' ? (
-        <text
-          flexShrink={0}
-          fg={THEMES.muted}>
-          cancel: <span fg={THEMES.attention}>esc</span>
-        </text>
-      ) : null}
     </box>
   )
 }

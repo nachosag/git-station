@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { RepoStatus } from '../../core/status.ts'
 
-import { THEMES } from '../../theme.ts'
+import { THEMES } from '../theme.ts'
 
 export type RepoRow = {
   path: string
@@ -49,7 +49,7 @@ export function Row(props: {
   return (
     <box
       id={props.id}
-      border={['bottom']}
+      border={['top']}
       borderColor={THEMES.separator}>
       <box
         backgroundColor={props.isSelected ? THEMES.selection : THEMES.surface}

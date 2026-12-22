@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 
 import type { RepoRow } from './Table.tsx'
 
-import { THEMES } from '../../theme.ts'
+import { THEMES } from '../theme.ts'
 
 export function Metadata(props: { repo: RepoRow }): ReactNode {
   const { path } = props.repo

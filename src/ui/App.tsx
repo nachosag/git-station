@@ -2,10 +2,10 @@ import { CliRenderer } from '@opentui/core'
 import { type ReactNode, useState } from 'react'
 
 import { readFiles, type RepoFiles } from '../core/files.ts'
-import { THEMES } from '../theme.ts'
 import { type RepoRow } from './components/Table.tsx'
 import { Detail } from './pages/Detail.tsx'
 import { Listing } from './pages/Listing.tsx'
+import { THEMES } from './theme.ts'
 
 export type View = 'listing' | 'detail'
 

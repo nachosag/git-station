@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { THEMES } from '../../theme.ts'
+import { THEMES } from '../theme.ts'
 
 type Hint = {
   action: string

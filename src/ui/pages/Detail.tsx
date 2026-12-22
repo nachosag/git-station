@@ -11,9 +11,9 @@ import {
   stageFile,
   unstageFile,
 } from '../../core/files.ts'
-import { THEMES } from '../../theme.ts'
 import { HintBar } from '../components/HintBar.tsx'
 import { Metadata } from '../components/Metadata.tsx'
+import { THEMES } from '../theme.ts'
 import { handleScrollbar } from './Listing.tsx'
 import { Panel } from './Panel.tsx'
 
@@ -159,6 +159,9 @@ export function Detail(props: {
       {open ? (
         <Panel
           renderer={props.renderer}
+          groups={groups.map((g) => g.label)}
+          file={rows[selected]?.file ?? null}
+          group={rows[selected]?.group ?? null}
           onClose={() => {
             setOpen(false)
           }}
@@ -178,7 +181,7 @@ export function Detail(props: {
             key={g.label}
             group={g.entries}
             label={g.label}
-            isLast={i === groups.length - 1}
+            isFirst={i === 0}
           />
         ))}
       </scrollbox>
@@ -202,11 +205,11 @@ function Group(props: {
   selected: number
   group: FileEntry[]
   label: Label
-  isLast: boolean
+  isFirst: boolean
 }): ReactNode {
   return (
     <box
-      border={props.isLast ? [] : ['bottom']}
+      border={props.isFirst ? [] : ['top']}
       borderColor={THEMES.separator}
       gap={1}
       paddingY={1}>
