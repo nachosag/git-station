@@ -12,7 +12,7 @@
 - [x] t18 — dibujar el ActionPanel flotante con categorías, acciones, teclas rápidas e hints como el prototipo
 - [x] t19 — mover el cursor del panel sobre las acciones visibles con wrap y scroll al seleccionado
 - [x] t22 — buscar acciones con ?: filtra en vivo, esc limpia y sale, enter confirma
-- [ ] t23 — alternar las descripciones de las acciones con +
+- [x] t23 — alternar las descripciones de las acciones con +
 
 ## Plan
 
@@ -259,3 +259,73 @@ Verificación: visual — correr `bun dev` y probar:
   4. con una query confirmada, `?` vuelve a enfocar el Band con la query intacta; `esc` limpia y sale del modo búsqueda
   5. en el Listing la búsqueda sigue igual después del cambio al hook: `?` activa, tipear filtra repos, `esc` limpia y sale del modo búsqueda, `esc` en navegación con query limpia sin salir, `enter` en búsqueda confirma conservando la query y `enter` en navegación abre el Detail; `cancel: esc` aparece con query o en modo búsqueda
   6. con el panel abierto `c` sigue toggleando el console overlay y con el overlay visible ninguna tecla de búsqueda ni del panel actúa
+
+### t23 — alternar las descripciones de las acciones con +
+
+Enunciado:
+El ActionPanel ya muestra sus acciones con label y tecla y la HintBar anuncia `describe: +`, pero `+` no hace nada y ninguna acción explica qué hace. Hace falta que cada acción tenga una descripción corta y que `+` alterne entre verlas y ocultarlas, sin ejecutar acciones ni cambiar lo que hace el resto de las teclas en este hito.
+
+Ejemplo: en el panel de un repo con archivos, apretar `+` pasa cada acción visible a mostrar debajo de su label una segunda línea en `muted` con su descripción (por ejemplo `commit` muestra `write a commit with the staged files`), la tecla sigue a la derecha a la altura del label y la fila seleccionada resalta con `selection` las dos líneas; el hint de la barra cambia a `hide: +`. Apretar `+` de nuevo vuelve a las filas de una sola línea y al hint `describe: +`. Con el panel recién abierto las descripciones arrancan ocultas, y al cerrar y reabrir vuelven a arrancar ocultas. En modo búsqueda (input enfocado) `+` se escribe en la query como cualquier letra y no togglea; solo togglea en navegación.
+
+Restricciones:
+
+- Las descripciones son textos fijos que viven con cada acción en la tabla de acciones: los del prototipo para las acciones de v1 y `toggle this file between staged and unstaged` para `stage/unstage` de `file`. Las acciones que no están en v1 no llevan descripción porque no se dibujan.
+- Con las descripciones visibles, cada fila visible ocupa dos líneas (label arriba, descripción abajo en `muted`); la tecla queda a la derecha en la línea del label y la selección cubre toda la fila, descripción incluida.
+- La descripción se muestra en todas las acciones visibles, no solo en la seleccionada.
+- El estado del toggle es local del panel: arranca oculto y se pierde al cerrar y reabrir el panel; no lo recuerdan Detail ni App.
+- En modo typing `+` va al input (como cualquier letra en t22) y no togglea; en navegación togglea. Con el console overlay visible no hace nada; `c` sigue toggleando el overlay.
+- El filtro de búsqueda de t22 sigue mirando solo el `label`; la descripción no participa del filtro ni se puede buscar por ella.
+- Al togglear, el scroll se reacomoda para dejar visible la acción seleccionada, como al mover el cursor en t19.
+- La HintBar muestra `describe: +` con las descripciones ocultas y `hide: +` con las visibles.
+- No cambian las demás teclas: `x` cierra en navegación, `enter` sigue sin ejecutar acciones y las teclas de las acciones siguen inertes. Fuera de esta hoja: ejecutar acciones y cualquier cambio en la búsqueda o en el cursor del panel.
+
+Follow up:
+Idea: A — la descripción es un campo de la acción en la tabla `ACTIONS` y el panel guarda un booleano local `showDesc` que `+` togglea en navegación; cada acción visible se dibuja en dos líneas cuando está prendido, el scroll mantiene visible la seleccionada y la HintBar alterna `describe: +` / `hide: +`.
+
+    // actions.ts
+    Action += desc?: string   // textos del prototipo + el de file-stage
+    ACTIONS = [ { ...acción, desc: '...' }, ... ]
+
+    // Panel.tsx
+    showDesc = useState(false)
+
+    useKeyboard:
+      si c en navegación: toggle console; return
+      si console.visible: return
+      si search.mode === 'typing': return   // '+' va al input como t22
+      si x: onClose(); return
+      si ?: search.start(); return
+      si escape: ... (t22)
+      si +: setShowDesc(v => !v); return
+      // flechas/j/k como t19; enter y teclas de acción siguen inertes
+
+    ActionRow:
+      si showDesc y action.desc:
+        columna:
+          fila: label (warning si danger) + tecla a la derecha
+          text muted: action.desc
+      si no: como hoy (label + tecla)
+      fondo selection si selected cubre toda la fila
+
+    useEffect scroll: depende también de showDesc → scrollChildIntoView(efectivo)
+    HintBar: describe: + / hide: + según showDesc
+
+Decisiones:
+
+- Idea A: la descripción vive en la tabla `ACTIONS` como campo de la acción; el panel solo la dibuja y no hay mapa paralelo de textos.
+- El toggle es un booleano `showDesc` local de `Panel` que arranca apagado: el panel se desmonta al cerrar, así que Detail y App no se enteran y al reabrir vuelve a oculto.
+- `+` togglea solo en navegación; en typing va al input como cualquier letra (t22) y con el console overlay visible queda inerte.
+- Con `showDesc` activo, todas las acciones visibles muestran su descripción en una segunda línea debajo del label, en `muted`, con la tecla a la derecha en la línea del label y la selección cubriendo las dos líneas.
+- Los textos son los del prototipo y `toggle this file between staged and unstaged` para `stage/unstage` de `file`, que el prototipo no tiene.
+- Al togglear `+`, el efecto de scroll de t19 corre de nuevo para mantener visible la acción seleccionada.
+- La HintBar alterna `describe: +` / `hide: +` según `showDesc`.
+- El filtro de t22 sigue siendo solo por `label`; la descripción no se busca.
+- Fuera de la hoja: `enter` sigue sin ejecutar acciones y las teclas de acción siguen inertes.
+
+Verificación: visual — correr `bun dev`, entrar a un repo con archivos en staged/unstaged/untracked y abrir el panel con `p`:
+  1. al abrir el panel las filas se ven de una sola línea y la HintBar dice `describe: +`; apretar `+` y cada acción visible muestra su descripción en una segunda línea en `muted`, con la tecla a la derecha en la línea del label, y la HintBar pasa a `hide: +`
+  2. la acción seleccionada resalta con `selection` las dos líneas (label y descripción); moverse con `↑↓` mantiene la fila seleccionada visible
+  3. apretar `+` de nuevo vuelve a las filas de una línea y a `describe: +`; cerrar con `x` y reabrir con `p` arranca con las descripciones ocultas
+  4. los textos son los del prototipo para las acciones de v1 y `toggle this file between staged and unstaged` para `stage/unstage` de `file`
+  5. con `?` activo (input enfocado), tipear `+` lo escribe en la query y no togglea las descripciones; confirmar con `enter` y apretar `+` en navegación sí las togglea
+  6. con las descripciones visibles, `x` sigue cerrando en navegación, `enter` y las teclas de acción siguen sin hacer nada, y con el console overlay visible (`c`) `+` no togglea; el filtro de búsqueda por `label` sigue igual que en t22
