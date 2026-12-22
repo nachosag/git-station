@@ -1,7 +1,7 @@
 {
   "frecuencia_commit": "por_tarea",
   "modo_commit": "auto",
-  "frecuencia_push": "por_tarea",
+  "frecuencia_push": "por_hito",
   "modo_push": "auto",
   "sesion": "por_tarea"
 }
