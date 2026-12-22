@@ -1,7 +1,6 @@
 import type { CliRenderer, ScrollBoxRenderable } from '@opentui/core'
 
 import { useKeyboard } from '@opentui/react'
-import { homedir } from 'os'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { RepoRow } from '../components/Table.tsx'
@@ -14,7 +13,9 @@ import {
 } from '../../core/files.ts'
 import { THEMES } from '../../theme.ts'
 import { HintBar } from '../components/HintBar.tsx'
+import { Metadata } from '../components/Metadata.tsx'
 import { handleScrollbar } from './Listing.tsx'
+import { Panel } from './Panel.tsx'
 
 type Label = 'unstaged' | 'untracked' | 'staged'
 type GroupObj = {
@@ -33,6 +34,7 @@ export function Detail(props: {
   onRefresh: () => Promise<void>
   onBack: () => void
 }): ReactNode {
+  const [open, setOpen] = useState<boolean>(false)
   const [selected, setSelected] = useState<number>(0)
   const rowRef = useRef<ScrollBoxRenderable | null>(null)
   const writing = useRef<boolean>(false)
@@ -88,6 +90,8 @@ export function Detail(props: {
 
     if (props.renderer.console.visible) return
 
+    if (open) return
+
     if (key.name === 'escape') {
       if (writing.current) return
       props.onBack()
@@ -99,7 +103,15 @@ export function Detail(props: {
       return
     }
 
+    if (key.name === 'p' || key.name === 'P') {
+      if (writing.current) return
+
+      setOpen(true)
+      return
+    }
+
     if (rows.length === 0) return
+
     if (key.name === 'j' || key.name === 'down')
       setSelected((prev) => (prev + 1) % rows.length)
 
@@ -144,6 +156,14 @@ export function Detail(props: {
       flexDirection='column'
       height='94%'
       width='92%'>
+      {open ? (
+        <Panel
+          renderer={props.renderer}
+          onClose={() => {
+            setOpen(false)
+          }}
+        />
+      ) : null}
       <Metadata repo={props.repo} />
       <scrollbox
         ref={(sb) => {
@@ -236,63 +256,4 @@ function Entry(props: {
       </text>
     </box>
   )
-}
-
-function Metadata(props: { repo: RepoRow }): ReactNode {
-  const { path } = props.repo
-  const { ahead, behind, branch, upstream } = props.repo.status
-
-  const left = formatLeft(branch, upstream)
-  const center = formatCenter(path)
-  const right = formatRight(ahead, behind)
-
-  return (
-    <box
-      border={['bottom']}
-      borderColor={THEMES.border}
-      paddingX={2}
-      flexDirection='row'>
-      <box
-        flexBasis={0}
-        flexGrow={1}>
-        <text>{left}</text>
-      </box>
-
-      <box justifyContent='center'>
-        <text fg={THEMES.muted}>{center}</text>
-      </box>
-
-      <box
-        flexBasis={0}
-        flexGrow={1}>
-        <text
-          textAlign='right'
-          fg={THEMES.attention}>
-          {right}
-        </text>
-      </box>
-    </box>
-  )
-}
-
-function formatRight(ahead: number | null, behind: number | null): string {
-  if (ahead === null || behind === null) return ''
-
-  return `↑ ${ahead} / ↓ ${behind}`
-}
-
-function formatCenter(path: string): string {
-  const home = homedir()
-  if (!path.startsWith(home + '/')) return path
-
-  return '~' + path.slice(home.length)
-}
-
-function formatLeft(branch: string | null, upstream: string | null): string {
-  if (branch === null || branch === '') return 'detached'
-
-  const upstreamLabel =
-    upstream !== null && upstream !== '' ? ' → ' + upstream : ''
-
-  return `${branch}${upstreamLabel}`
 }
