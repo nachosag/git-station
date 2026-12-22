@@ -11,7 +11,62 @@
 - [ ] t17 — abrir el ActionPanel con p desde el Detail
 - [ ] t18 — dibujar el ActionPanel flotante con categorías, acciones, teclas rápidas e hints como el prototipo
 - [ ] t19 — mover el cursor del panel sobre las acciones visibles con wrap y scroll al seleccionado
-- [ ] t20 — bloquear las teclas del Detail mientras el ActionPanel está abierto
-- [ ] t21 — cerrar el ActionPanel con esc y devolver el foco al Detail
 - [ ] t22 — buscar acciones con ?: filtra en vivo, esc limpia y sale, enter confirma
 - [ ] t23 — alternar las descripciones de las acciones con +
+
+## Plan
+
+### t17 — abrir el ActionPanel con p desde el Detail
+
+Enunciado:
+El Detail muestra en su HintBar el hint `panel: p`, pero hoy `p` no hace nada. Hace falta que `p` abra el ActionPanel: una caja flotante centrada encima del Detail, con un cartel de relleno (el dibujo real de categorías, acciones y teclas es t18) y una HintBar mínima abajo con `close: esc`. Mientras el panel está abierto, el Detail deja de responder teclas y `esc` cierra el panel, devolviendo el Detail tal como estaba: mismo cursor, mismo scroll, mismos archivos.
+
+Ejemplo: en el Detail, con el cursor en la segunda fila de unstaged, apretar `p` muestra la caja centrada; apretar `j`, `space`, `q` o `p` no mueve el cursor del Detail, no stagea, no sale de la app ni hace nada; `esc` cierra la caja y el cursor sigue en la segunda fila de unstaged. Si el repo no tiene archivos, `p` igual abre el panel, porque el panel también tiene acciones de repo.
+
+Restricciones:
+
+- El ActionPanel es un componente propio con estado propio en `src/ui/pages/ActionPanel.tsx`; `App` guarda solo si está abierto.
+- El panel flota encima del Detail sin desmontarlo: el Detail conserva su cursor y su scroll.
+- `p` ignorado mientras hay un write en vuelo (`writing.current`), igual que `esc`.
+- `c` sigue toggleando el console overlay como en t16, también con el panel abierto; con el overlay visible, ninguna tecla del panel ni del Detail actúa salvo `c`.
+- Fuera de esta hoja: el dibujo real del panel (t18), su cursor y scroll (t19), la búsqueda (t22) y las descripciones (t23); `enter` no ejecuta acciones en este hito.
+
+Follow up:
+Idea: A — el estado de abierto vive en `App` y el ActionPanel es un componente hermano que flota encima del Detail, con su `useKeyboard` propio y el cierre de `esc` adentro; `Detail` se guarda con un `if (panelOpen) return` después del toggle de `c`.
+
+    // App
+    panelOpen = useState(false)
+    en la página detail:
+      <Detail ... panelOpen={panelOpen} onOpenPanel={() => setPanelOpen(true)} />
+      si panelOpen: <ActionPanel onClose={() => setPanelOpen(false)} />  // flota encima
+
+    // Detail.useKeyboard (orden)
+    si key es c: toggle console; return
+    si renderer.console.visible: return
+    si panelOpen: return
+    si esc: onBack(); return
+    si q: destroy(); return
+    si p: si not writing.current: onOpenPanel(); return
+    // resto igual que hoy (j/k, space)
+
+    // ActionPanel.useKeyboard
+    si renderer.console.visible: return
+    si esc: onClose(); return
+    // el resto de las teclas todavía no hace nada (t18-t23)
+
+Decisiones:
+- `esc` del panel vive en el `useKeyboard` del ActionPanel y llama a `onClose`; Detail se guarda con `if (panelOpen) return` después del `c` del console overlay.
+- `panelOpen` vive en App y el ActionPanel es dueño de su estado interno: mismo reparto que Detail (App lo que cruza pantallas, la pantalla sus teclas y su estado).
+- El guard del console overlay gana: con el overlay visible, panel y Detail no responden.
+- `p` se atiende antes del guard de lista vacía: el panel tiene acciones de repo aunque no haya archivos.
+- `p` ignorado mientras hay un write en vuelo, igual que `esc`.
+- `p` con el panel abierto no hace nada: Detail ya está mudo.
+- El placeholder es un cartel centrado (`ActionPanel`) más la HintBar mínima `close: esc`; t18 la reemplaza.
+- t21 (cerrar con esc) se saca de la WBS: esta hoja cubre abrir y cerrar.
+
+Verificación: visual — correr `bun dev`, entrar con enter a un repo del Listing y probar:
+  1. en el Detail la HintBar muestra `panel: p`; apretar `p` y aparece centrada una caja flotante con el cartel `ActionPanel` y la HintBar mínima `close: esc`, con el Detail visible detrás
+  2. con el panel abierto, `j`/`k`, `space`, `q` y `p` no hacen nada: el cursor del Detail no se mueve, no hay stage y la app no se cierra
+  3. `esc` cierra el panel y vuelve al Detail con el cursor en la misma fila y el scroll igual que antes de abrirlo
+  4. con el panel abierto, `c` sigue abriendo y cerrando el console overlay; con el overlay visible, `p` y `esc` no hacen nada
+  5. en un repo sin archivos, `p` igual abre el panel
