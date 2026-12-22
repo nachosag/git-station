@@ -9,7 +9,7 @@
 ### Hojas
 
 - [x] t17 — abrir el ActionPanel con p desde el Detail
-- [ ] t18 — dibujar el ActionPanel flotante con categorías, acciones, teclas rápidas e hints como el prototipo
+- [x] t18 — dibujar el ActionPanel flotante con categorías, acciones, teclas rápidas e hints como el prototipo
 - [ ] t19 — mover el cursor del panel sobre las acciones visibles con wrap y scroll al seleccionado
 - [ ] t22 — buscar acciones con ?: filtra en vivo, esc limpia y sale, enter confirma
 - [ ] t23 — alternar las descripciones de las acciones con +
@@ -59,6 +59,7 @@ Decisiones:
 - `esc` del panel vive en el `useKeyboard` del ActionPanel y llama a `onClose`; Detail se guarda con `if (open) return` después del `c` del console overlay.
 - El guard del console overlay gana: con el overlay visible, panel y Detail no responden.
 - `p` se atiende antes del guard de lista vacía: el panel tiene acciones de repo aunque no haya archivos.
+- Nota: t18 cambia la tecla de cierre del panel de `esc` a `x` (ver plan de t18).
 - `p` ignorado mientras hay un write en vuelo, igual que `esc`.
 - `p` con el panel abierto no hace nada: Detail ya está mudo.
 - El placeholder es un cartel centrado más la HintBar mínima `close: esc`; t18 la reemplaza.
@@ -72,3 +73,46 @@ Verificación: visual — correr `bun dev`, entrar con enter a un repo del Listi
   3. `esc` cierra el panel y vuelve al Detail con el cursor en la misma fila y el scroll igual que antes de abrirlo
   4. con el panel abierto, `c` sigue abriendo y cerrando el console overlay; con el overlay visible, `p` y `esc` no hacen nada
   5. en un repo sin archivos, `p` igual abre el panel
+
+### t18 — dibujar el ActionPanel flotante con categorías, acciones, teclas rápidas e hints como el prototipo
+
+Enunciado:
+El ActionPanel sigue mostrando el cartel de relleno de t17: hace falta que dibuje el panel real del prototipo dentro de la caja flotante que ya existe, sin ejecutar ninguna acción todavía. Se ven categorías (staged, unstaged, untracked, repo y la del archivo bajo el cursor del Detail), cada una con sus acciones según la tabla recortada de v1: label a la izquierda, tecla rápida a la derecha cuando existe, destructivas en color warning, la banda de búsqueda arriba (inactiva) y la HintBar del panel abajo. El dibujo sigue al prototipo ya: los 5 hints (`move: ↑↓`, `search: ?`, `describe: +`, `run: enter`, `close: x`), aunque las teclas de las acciones, la navegación, la búsqueda, las descripciones y `enter` todavía no hagan nada. El cierre del panel es con `x`. Solo se dibujan las categorías con acciones aplicables: las de archivos aparecen si su grupo tiene entradas, y `file:` aparece solo si hay un archivo bajo el cursor. El resto de lo que muestra el prototipo (open in editor, open terminal here, copy path, copy remote url, open on remote, discard de unstaged/untracked) no va. El panel todavía no tiene cursor ni scroll propios (t19), no busca (t22) ni muestra descripciones (t23); `enter` no ejecuta nada.
+
+Ejemplo: en un repo con un archivo en unstaged y otro en untracked, con el cursor en el de unstaged, se ven `unstaged` con `stage all` (`s`), `untracked` con `stage all`, `repo` con `fetch` (`f`), `pull` (`p`), `push` (`P`) y `refresh status`, y `file: <path>` con `stage/unstage` y `discard changes` en warning; en un repo limpio solo se ve `repo`.
+
+Restricciones:
+
+- La caja flotante, el scrim y el guard del console overlay siguen como en t17; el cierre pasa de `esc` a `x`.
+- La banda de búsqueda y la HintBar son los componentes compartidos con el Listing (`Band` y `HintBar`), no dibujos duplicados.
+- `Panel` no repite la cuenta de `rows` del Detail: recibe el contexto ya resuelto (archivo y grupo de la fila seleccionada) y el estado que necesita para saber qué grupos están vacíos.
+- No se ejecutan acciones: las teclas de las acciones no hacen nada en este hito.
+
+Follow up:
+Idea: C — una tabla de acciones pura en un módulo propio, y `Panel.tsx` la recorre para dibujar; la tabla no depende de React.
+
+    // src/ui/actions.ts — solo datos, sin lógica de ejecución
+    ACCIONES = [ { id, categoria, label, tecla?, danger? }, ... ]
+
+    // Panel.tsx
+    categoríasVisibles = filtrar categorías según grupos con entradas y archivo bajo el cursor
+    por cada categoría visible:
+      <Category name>
+        por cada acción: <Action label key danger />
+
+Decisiones:
+
+- Idea C: la tabla de acciones vive en un módulo aparte y el panel solo la recorre; deja listo el terreno para el cursor (t19), el filtro (t22) y las descripciones (t23) sin reescribir el dibujo.
+- El Detail le pasa al Panel el archivo y el grupo de la fila seleccionada ya resueltos (en vez de `files` + `selected`), así el Panel no repite el aplanado de `rows`.
+- Solo se dibujan categorías con acciones aplicables: una categoría de archivos aparece si su grupo tiene entradas, y `file:` solo si hay archivo bajo el cursor.
+- El dibujo sigue al prototipo completo ya: banda de búsqueda inactiva y los 5 hints (`move`, `search`, `describe`, `run`, `close`), aunque `?`, `+`, `enter` y `↑↓` todavía no hagan nada; t19/t22/t23 agregan el comportamiento.
+- El cierre del panel pasa a `x` (reemplaza el `esc` de t17): `esc` queda para limpiar y salir de la búsqueda en t22; la HintBar muestra `close: x`.
+- `Band` se extrae a `src/ui/components/Band.tsx` y lo reutilizan Listing y Panel; Listing conserva su comportamiento pasando adaptadores (`focused`, `onInput`, `onSubmit`).
+- La tabla de acciones vive en `src/ui/actions.ts` como datos puros (categoría, label, tecla, danger); la lógica de ejecución de cada acción (el cómo del commit, stage, etc.) va en `src/core/` en el hito de acciones, no acá.
+
+Verificación: visual — correr `bun dev` y probar:
+  1. entrar a un repo con archivos en staged, unstaged y untracked; abrir con `p`: se ve la banda `search` inactiva, las categorías staged/unstaged/untracked/repo y `file: <path>`, cada acción con su label y su tecla cuando existe, `discard changes` en color warning y la HintBar `move: ↑↓ · search: ? · describe: + · run: enter · close: x`
+  2. en un repo limpio (sin archivos) el panel muestra solo `repo`; con el cursor del Detail en un archivo de otro grupo, el `file: <path>` cambia y las categorías de grupos vacíos no aparecen
+  3. no aparecen acciones fuera de v1: ni open in editor/terminal, ni copy path/remote url, ni open on remote, ni discard en unstaged/untracked
+  4. apretar las teclas de las acciones (`c`, `s`, `f`, `p`, `P`), `↑↓`, `?` y `enter` no hace nada (no stagea ni ejecuta); `x` cierra el panel; con el panel abierto `c` sigue toggleando el console overlay y con el overlay visible ninguna tecla del panel ni del Detail actúa
+  5. en el Listing la búsqueda sigue igual después del refactor de `Band`: `?` activa, tipear filtra, `esc` limpia y sale, `enter` abre el Detail, y `cancel: esc` aparece con query o en modo búsqueda
