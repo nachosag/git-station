@@ -11,7 +11,7 @@
 - [x] t17 — abrir el ActionPanel con p desde el Detail
 - [x] t18 — dibujar el ActionPanel flotante con categorías, acciones, teclas rápidas e hints como el prototipo
 - [x] t19 — mover el cursor del panel sobre las acciones visibles con wrap y scroll al seleccionado
-- [ ] t22 — buscar acciones con ?: filtra en vivo, esc limpia y sale, enter confirma
+- [x] t22 — buscar acciones con ?: filtra en vivo, esc limpia y sale, enter confirma
 - [ ] t23 — alternar las descripciones de las acciones con +
 
 ## Plan
@@ -167,3 +167,95 @@ Verificación: visual — correr `bun dev` y probar:
   3. las teclas de acción (`c`, `s`, `f`, `p`, `P`) y `enter` no hacen nada; `x` cierra el panel; con el panel abierto `c` sigue toggleando el console overlay y con el overlay visible ninguna tecla mueve el cursor
   4. con la ventana baja como para que la lista desborde, moverse hasta el fondo y verificar que la fila seleccionada siempre queda visible en el panel
   5. caer en la primera acción de una categoría (ej. `fetch` en `repo`) mirando si su título queda fuera de la vista; probar con y sin arrastre del título de categoría, comparar y quedarse con la variante; al cerrar con `x` y reabrir con `p`, el cursor vuelve a la primera acción
+
+### t22 — buscar acciones con ?: filtra en vivo, esc limpia y sale, enter confirma
+
+Enunciado:
+El ActionPanel ya tiene cursor sobre sus acciones (t19), pero el `Band` de arriba está muerto: apretar `?` no hace nada y no hay forma de acotar la lista cuando el panel tiene muchas acciones. Hace falta que la búsqueda funcione en el panel con el search estándar app-wide, igual que en el Listing: `?` activa la edición, tipear filtra las acciones visibles en vivo, `esc` limpia y sale del modo búsqueda, `enter` confirma conservando la query como filtro. Mientras el input tiene foco, las letras van al input (también `x`, `j`, `k` y `?`) y las flechas no mueven el cursor; el cursor solo se mueve en modo navegación sobre las acciones visibles. El filtro compara contra el `label` de cada acción con `includes`, case-insensitive y con la query trimmeada: `sta` deja `stage all` y `stage/unstage`, `push` deja solo `push`. Las categorías que quedan sin acciones visibles no se dibujan; si nada matchea, la lista queda vacía sin mensaje. Cada vez que cambia la query el cursor arranca en la primera acción visible. Al apretar `?` con una query ya confirmada, el input vuelve a tomar foco con esa query intacta. En modo navegación `x` sigue cerrando el panel, `esc` limpia la query si hay (si no hay query, no hace nada) y `enter` sigue sin ejecutar acciones en este hito. La lógica de modo y query es compartida con el Listing, que debe seguir comportándose exactamente como hoy.
+
+Ejemplo: en el panel de un repo con archivos, apretar `?` enfoca el input y aparece `cancel: esc`; tipear `sta` filtra a `stage all` (unstaged) y `stage/unstage` (file), oculta las categorías sin matches y el cursor queda en la primera; `enter` confirma y la lista sigue filtrada con `sta` en el Band; `?` vuelve a enfocar con `sta` intacto; `esc` limpia la query y vuelve a mostrar todas las categorías y acciones sin cerrar el panel; `x` en navegación cierra el panel. Si se tipea `zzz`, no queda ninguna acción visible, `↑↓` y `enter` no hacen nada, y `esc` limpia la query.
+
+Restricciones:
+
+- La lógica de modo y query vive en un hook compartido entre Listing y Panel; el hook no filtra ni conoce OpenTUI.
+- El filtro de Panel es solo por `label`; no matchea por categoría ni por tecla.
+- Sin resultados no hay mensaje: la lista de acciones queda vacía.
+- Al cambiar la query el cursor cae siempre en la primera visible, como Listing resetea a la primera fila.
+- Mientras el modo es búsqueda, las flechas no navegan y las letras no disparan teclas del panel (`x` no cierra).
+- En navegación, `esc` con query limpia; sin query no hace nada: `x` sigue siendo el único cierre.
+- Fuera de esta hoja: ejecutar acciones con `enter`, las descripciones con `+` (t23) y el mensaje de sin resultados.
+
+Follow up:
+Idea: B — un hook de búsqueda compartido (`useSearch`) con estado puro de modo y query y acciones `start`/`confirm`/`clear`; cada pantalla cablea sus propias teclas y filtra su propia lista; en Panel el filtro es por `label` y el cursor vuelve a la primera visible en cada cambio de query.
+
+    // src/ui/hooks/useSearch.ts
+    useSearch():
+      mode = useState<'navigation' | 'typing'>('navigation')
+      query = useState('')
+      start() = setMode('typing')             // conserva la query
+      confirm() = setMode('navigation')       // conserva la query
+      clear() = setQuery(''); setMode('navigation')
+      return { mode, query, setQuery, start, confirm, clear }
+
+    // Panel.tsx
+    search = useSearch()
+    categorias = CATEGORIES filtradas por grupos con entradas y archivo bajo el cursor (t18)
+    q = search.query.trim().toLowerCase()
+    visibles = categorias.flatMap(cat => ACTIONS.filter(a => a.category === cat
+      && (q === '' || a.label.toLowerCase().includes(q))))
+    categoriasVisibles = categorias.filter(cat => visibles.some(a => a.category === cat))
+    efectivo = visibles.find(a => a.id === selected) ?? visibles[0]
+
+    useKeyboard:
+      si c: toggle console; return
+      si renderer.console.visible: return
+      si search.mode === 'typing':
+        si escape: search.clear(); return
+        // resto de teclas: las maneja el input enfocado
+        return
+      si x: onClose(); return
+      si ?: search.start(); return
+      si escape: si search.query !== '': search.clear(); return
+      si (↓/j o ↑/k) y visibles.length > 0: mover selected (wrap)
+      // enter y teclas de acción siguen sin hacer nada
+
+    JSX:
+      <Band focused={search.mode === 'typing'} query={search.query}
+            onInput={(v) => { search.setQuery(v); setSelected(null) }}
+            onSubmit={() => search.confirm()} />
+      // renderiza categoriasVisibles; sin matches, scrollbox vacío
+
+    // Listing.tsx
+    search = useSearch()  // reemplaza su useState<Modes>
+    useKeyboard:
+      si c: toggle console; return
+      si renderer.console.visible: return
+      si escape y (search.mode === 'typing' o search.query.length > 0):
+        search.clear(); setSelected(0); return
+      si search.mode === 'navigation' y ?: search.start()
+      // resto igual que hoy, leyendo search.mode y search.query
+    JSX:
+      <Band focused={search.mode === 'typing'} query={search.query}
+            onInput={(v) => { setSelected(0); search.setQuery(v) }}
+            onSubmit={() => search.confirm()} />
+
+Decisiones:
+
+- Idea B: hook compartido `useSearch` en `src/ui/hooks/useSearch.ts` con estado puro (`mode`, `query`, `setQuery`) y acciones `start`/`confirm`/`clear`; cada pantalla cablea sus propias teclas y filtra su lista.
+- El hook no filtra: Listing sigue filtrando por `name` y Panel por `label`.
+- Filtro de Panel solo por `label` con `includes`, case-insensitive y query trimmeada; categorías sin matches se ocultan y cero matches deja lista vacía sin mensaje.
+- Al cambiar la query el cursor cae siempre en la primera visible (Panel resetea `selected` a `null` en `onInput`, y el `efectivo` derivado de t19 hace el resto).
+- `?` reabre la edición con la query intacta (`start()` conserva la query), igual que Listing.
+- Mientras el input tiene foco, las letras (incluidas `x`, `j`, `k`, `?`) van al input y las flechas no navegan; `x` cierra solo en navegación.
+- `esc` en typing limpia y sale a navegación; `esc` en navegación limpia la query si hay y si no no hace nada; `x` sigue siendo el único cierre.
+- `enter` en typing confirma y conserva la query; en navegación sigue sin ejecutar acciones en este hito.
+- El `Band` se conecta al estado real del hook; `cancel: esc` aparece con foco o query (ya lo hace Band) y los hints no cambian.
+- Listing conserva su reset de `selected` a 0 al tipear y al limpiar (es dueño de su cursor por índice) y su filtrado por `name`.
+
+Verificación: visual — correr `bun dev` y probar:
+  1. en el Detail de un repo con archivos, abrir el panel con `p`: `?` enfoca el Band y aparece `cancel: esc`; tipear `sta` filtra en vivo a `stage all` y `stage/unstage`, oculta las categorías sin matches y el cursor queda en la primera visible
+  2. con el input enfocado, tipear `xj` escribe `xj` en la query (no cierra el panel ni mueve el cursor) y las flechas no mueven el cursor; con una query sin matches (ej. `zzz`) el panel queda sin acciones y `↑↓`/`enter` no hacen nada
+  3. `enter` confirma y sale del modo búsqueda conservando la query y la lista filtrada; `esc` limpia la query y vuelve a mostrar todas las categorías y acciones sin cerrar el panel; con la query limpia, `esc` no hace nada y `x` cierra el panel
+  4. con una query confirmada, `?` vuelve a enfocar el Band con la query intacta; `esc` limpia y sale del modo búsqueda
+  5. en el Listing la búsqueda sigue igual después del cambio al hook: `?` activa, tipear filtra repos, `esc` limpia y sale del modo búsqueda, `esc` en navegación con query limpia sin salir, `enter` en búsqueda confirma conservando la query y `enter` en navegación abre el Detail; `cancel: esc` aparece con query o en modo búsqueda
+  6. con el panel abierto `c` sigue toggleando el console overlay y con el overlay visible ninguna tecla de búsqueda ni del panel actúa
