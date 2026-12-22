@@ -19,7 +19,7 @@ export const CATEGORIES: readonly Category[] = [
 ]
 
 export const ACTIONS: readonly Action[] = [
-  { id: 'commit', category: 'staged', label: 'commit', key: 'c' },
+  { id: 'commit', category: 'staged', label: 'commit', key: 'C' },
   { id: 'unstage-all', category: 'staged', label: 'unstage all' },
   {
     id: 'stage-all-unstaged',

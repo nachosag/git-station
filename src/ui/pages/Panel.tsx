@@ -1,8 +1,6 @@
-import type { ReactNode } from 'react'
-
 import { type CliRenderer, RGBA, type ScrollBoxRenderable } from '@opentui/core'
 import { useKeyboard } from '@opentui/react'
-import { useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type { FileEntry } from '../../core/files.ts'
 
@@ -26,18 +24,49 @@ export function Panel(props: {
   group: FileGroup | null
 }): ReactNode {
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
-
-  useKeyboard((key) => {
-    if (props.renderer.console.visible) return
-
-    if (key.name === 'x') props.onClose()
-  })
+  const [selected, setSelected] = useState<string | null>(null)
 
   const categories = CATEGORIES.filter((category) => {
     if (category === 'repo') return true
     if (category === 'file') return props.file !== null
     return props.groups.includes(category)
   })
+
+  const visibles = categories.flatMap((category) =>
+    ACTIONS.filter((a) => a.category === category),
+  )
+  const efectivo = visibles.find((a) => a.id === selected) ?? visibles[0]
+
+  useKeyboard((key) => {
+    if (props.renderer.console.visible) return
+
+    if (key.name === 'x') {
+      props.onClose()
+      return
+    }
+
+    const down = key.name === 'down' || key.name === 'j'
+    const up = key.name === 'up' || key.name === 'k'
+    if (!down && !up) return
+    if (efectivo === undefined) return
+
+    const i = visibles.indexOf(efectivo)
+    const step = down ? 1 : -1
+    const next = visibles[(i + step + visibles.length) % visibles.length]
+
+    if (next !== undefined) setSelected(next.id)
+  })
+
+  useEffect(() => {
+    const scroll = scrollRef.current
+    if (efectivo === undefined || scroll === null) return
+
+    const first = ACTIONS.find((a) => a.category === efectivo.category)
+    if (first?.id === efectivo.id) {
+      scroll.scrollChildIntoView(`cat:${efectivo.category}`)
+    }
+    scroll.scrollChildIntoView(efectivo.id)
+  }, [efectivo])
 
   return (
     <box
@@ -72,6 +101,7 @@ export function Panel(props: {
             <CategoryRow
               key={category}
               category={category}
+              selectedId={efectivo?.id}
               file={props.file}
               isFirst={index === 0}
             />
@@ -94,6 +124,7 @@ export function Panel(props: {
 
 function CategoryRow(props: {
   category: Category
+  selectedId: string | undefined
   file: FileEntry | null
   isFirst: boolean
 }): ReactNode {
@@ -101,20 +132,24 @@ function CategoryRow(props: {
 
   return (
     <box
+      id={`cat:${props.category}`}
       border={props.isFirst ? [] : ['top']}
       borderColor={THEMES.separator}
       flexDirection='column'
-      paddingY={1}>
+      paddingTop={1}>
       {props.category === 'file' && props.file !== null ? (
         <box
           justifyContent='space-between'
           flexDirection='row'
-          paddingX={2}>
+          paddingX={2}
+          paddingBottom={1}>
           <text fg={THEMES.attention}>file:</text>
           <text fg={THEMES.muted}>{props.file.path}</text>
         </box>
       ) : (
-        <box paddingX={2}>
+        <box
+          paddingX={2}
+          paddingBottom={1}>
           <text fg={THEMES.attention}>{props.category}</text>
         </box>
       )}
@@ -122,19 +157,22 @@ function CategoryRow(props: {
         <ActionRow
           key={action.id}
           action={action}
+          isSelected={props.selectedId === action.id}
         />
       ))}
     </box>
   )
 }
 
-function ActionRow(props: { action: Action }): ReactNode {
+function ActionRow(props: { action: Action; isSelected: boolean }): ReactNode {
   return (
     <box
+      id={props.action.id}
+      backgroundColor={props.isSelected ? THEMES.selection : THEMES.surface}
       justifyContent='space-between'
       flexDirection='row'
       paddingX={2}
-      paddingTop={1}>
+      paddingY={1}>
       <text fg={props.action.danger === true ? THEMES.warning : THEMES.text}>
         {props.action.label}
       </text>

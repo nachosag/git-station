@@ -42,7 +42,7 @@ export function Listing(props: {
   )
 
   useKeyboard((key) => {
-    if (mode === 'navigation' && (key.name === 'c' || key.name === 'C')) {
+    if (mode === 'navigation' && key.name === 'c' && key.sequence === 'c') {
       if (props.renderer.console.visible) props.renderer.console.hide()
       else props.renderer.console.show()
       return

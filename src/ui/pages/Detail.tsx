@@ -82,7 +82,7 @@ export function Detail(props: {
   }
 
   useKeyboard((key) => {
-    if (key.name === 'c' || key.name === 'C') {
+    if (key.name === 'c' && key.sequence === 'c') {
       if (props.renderer.console.visible) props.renderer.console.hide()
       else props.renderer.console.show()
       return
