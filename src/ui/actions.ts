@@ -1,15 +1,29 @@
+import { stageAllUnstaged } from '../core/files.ts'
+
 export type Category = 'staged' | 'unstaged' | 'untracked' | 'repo' | 'file'
 
 export type FileGroup = 'staged' | 'unstaged' | 'untracked'
 
 export type Action = {
-  id: string
+  id: ActionID
   category: Category
   label: string
   desc?: string
   key?: string
   danger?: boolean
 }
+
+export type ActionID =
+  | 'unstage-all'
+  | 'stage-all-unstaged'
+  | 'stage-all-untracked'
+  | 'commit'
+  | 'fetch'
+  | 'pull'
+  | 'push'
+  | 'refresh-status'
+  | 'file-discard'
+  | 'file-stage'
 
 export const CATEGORIES: readonly Category[] = [
   'staged',
@@ -87,3 +101,9 @@ export const ACTIONS: readonly Action[] = [
     danger: true,
   },
 ]
+
+export const OPERATIONS: Partial<
+  Record<ActionID, (path: string) => Promise<void>>
+> = {
+  'stage-all-unstaged': stageAllUnstaged,
+}

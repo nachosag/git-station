@@ -6,6 +6,7 @@ import type { FileEntry } from '../../core/files.ts'
 
 import {
   type Action,
+  type ActionID,
   ACTIONS,
   CATEGORIES,
   type Category,
@@ -19,14 +20,15 @@ import { handleScrollbar } from './Listing.tsx'
 
 export function Panel(props: {
   renderer: CliRenderer
-  onClose: () => void
   groups: readonly FileGroup[]
   file: FileEntry | null
   group: FileGroup | null
+  onClose: () => void
+  onAction: (id: ActionID | undefined) => void
 }): ReactNode {
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [showDesc, setShowDesc] = useState(false)
+  const [showDescription, setShowDescription] = useState(false)
   const search = useSearch()
 
   const categories = CATEGORIES.filter((category) => {
@@ -43,10 +45,10 @@ export function Panel(props: {
         (q === '' || a.label.toLowerCase().includes(q)),
     ),
   )
-  const categoriasVisibles = categories.filter((category) =>
+  const visibleCategories = categories.filter((category) =>
     visibles.some((a) => a.category === category),
   )
-  const efectivo = visibles.find((a) => a.id === selected) ?? visibles[0]
+  const effective = visibles.find((a) => a.id === selected) ?? visibles[0]
 
   const clearSearch = (): void => {
     search.clear()
@@ -71,6 +73,11 @@ export function Panel(props: {
       return
     }
 
+    if (key.name === 'return') {
+      props.onAction(effective?.id)
+      return
+    }
+
     if (key.name === 'x') {
       props.onClose()
       return
@@ -81,22 +88,23 @@ export function Panel(props: {
       return
     }
 
-    if (key.name === 'escape') {
-      if (search.query.length > 0) clearSearch()
+    if (key.name === 'escape' && search.query.length > 0) {
+      clearSearch()
       return
     }
 
     if (key.name === '+') {
-      setShowDesc((value) => !value)
+      setShowDescription((value) => !value)
       return
     }
 
     const down = key.name === 'down' || key.name === 'j'
     const up = key.name === 'up' || key.name === 'k'
-    if (!down && !up) return
-    if (efectivo === undefined) return
 
-    const i = visibles.indexOf(efectivo)
+    if (!down && !up) return
+    if (effective === undefined) return
+
+    const i = visibles.indexOf(effective)
     const step = down ? 1 : -1
     const next = visibles[(i + step + visibles.length) % visibles.length]
 
@@ -105,14 +113,14 @@ export function Panel(props: {
 
   useEffect(() => {
     const scroll = scrollRef.current
-    if (efectivo === undefined || scroll === null) return
+    if (effective === undefined || scroll === null) return
 
-    const first = visibles.find((a) => a.category === efectivo.category)
-    if (first?.id === efectivo.id) {
-      scroll.scrollChildIntoView(`cat:${efectivo.category}`)
+    const first = visibles.find((a) => a.category === effective.category)
+    if (first?.id === effective.id) {
+      scroll.scrollChildIntoView(`cat:${effective.category}`)
     }
-    scroll.scrollChildIntoView(efectivo.id)
-  }, [efectivo, visibles])
+    scroll.scrollChildIntoView(effective.id)
+  }, [effective, visibles])
 
   return (
     <box
@@ -148,15 +156,15 @@ export function Panel(props: {
           ref={(sb) => {
             handleScrollbar(sb, scrollRef)
           }}>
-          {categoriasVisibles.map((category, index) => (
+          {visibleCategories.map((category, index) => (
             <CategoryRow
               key={category}
               category={category}
               actions={visibles.filter((a) => a.category === category)}
-              selectedId={efectivo?.id}
+              selectedId={effective?.id}
               file={props.file}
               isFirst={index === 0}
-              showDesc={showDesc}
+              showDesc={showDescription}
             />
           ))}
         </scrollbox>
@@ -164,7 +172,7 @@ export function Panel(props: {
           hints={[
             { action: 'move', key: '↑↓' },
             { action: 'search', key: '?' },
-            { action: showDesc ? 'hide' : 'describe', key: '+' },
+            { action: showDescription ? 'hide' : 'describe', key: '+' },
             { action: 'run', key: 'enter' },
             { action: 'console', key: 'c' },
             { action: 'close', key: 'x' },

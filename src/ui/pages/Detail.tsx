@@ -11,6 +11,7 @@ import {
   stageFile,
   unstageFile,
 } from '../../core/files.ts'
+import { type ActionID, OPERATIONS } from '../actions.ts'
 import { HintBar } from '../components/HintBar.tsx'
 import { Metadata } from '../components/Metadata.tsx'
 import { THEMES } from '../theme.ts'
@@ -76,6 +77,26 @@ export function Detail(props: {
     } catch (error) {
       followPath.current = null
       console.error(error)
+    } finally {
+      writing.current = false
+    }
+  }
+
+  const runAction = async (id: ActionID | undefined): Promise<void> => {
+    if (!id) return
+
+    const operation = OPERATIONS[id]
+
+    if (!operation || writing.current || !props.repo) return
+
+    writing.current = true
+
+    try {
+      await operation(props.repo.path)
+      await props.onRefresh()
+      setOpen(false)
+    } catch (e) {
+      console.error(e)
     } finally {
       writing.current = false
     }
@@ -164,6 +185,9 @@ export function Detail(props: {
           group={rows[selected]?.group ?? null}
           onClose={() => {
             setOpen(false)
+          }}
+          onAction={(id) => {
+            void runAction(id)
           }}
         />
       ) : null}
