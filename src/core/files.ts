@@ -80,3 +80,31 @@ export async function readFiles(repo: string): Promise<RepoFiles> {
       .map((path) => ({ path, mark: '?' })),
   }
 }
+
+export async function stageAllUnstaged(repo: string): Promise<void> {
+  const result = await runGit(repo, ['add', '-u'])
+
+  if (result.exitCode !== 0) {
+    throw new Error(`git add -u falló: ${result.stderr}`)
+  }
+}
+
+export async function stageAllUntracked(repo: string): Promise<void> {
+  const paths = (await readFiles(repo)).untracked.map((p) => p.path)
+
+  if (paths.length === 0) return
+
+  const result = await runGit(repo, ['add', '--', ...paths])
+
+  if (result.exitCode !== 0) {
+    throw new Error(`git add -- ${paths.join(' ')} falló: ${result.stderr}`)
+  }
+}
+
+export async function unstageAll(repo: string): Promise<void> {
+  const result = await runGit(repo, ['restore', '--staged', '--', '.'])
+
+  if (result.exitCode !== 0) {
+    throw new Error(`git restore --staged -- . falló: ${result.stderr}`)
+  }
+}
