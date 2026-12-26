@@ -8,7 +8,7 @@
 
 ### Hojas
 
-- [ ] t24 — operaciones git de stage/unstage (all y por archivo) con tests
+- [x] t24 — operaciones git de stage/unstage (all y por archivo) con tests
 - [ ] t25 — operación git de discard de archivo con tests
 - [ ] t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
 - [ ] t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
@@ -43,6 +43,8 @@ Idea: A — tres funciones espejo en `src/core/files.ts`, una por acción del pa
       git add -- ...paths
     unstageAll(repo): git restore --staged -- .
     // las tres: si exitCode !== 0 → throw Error('git <args> falló: <stderr>') (mismo patrón que gitOutput)
+
+Desvío: los tests de las tres funciones `all` viven en `tests/core/files-bulk.test.ts`, y `tests/core/files.test.ts` quedó idéntico a HEAD. Motivo: `max-lines` (300, pedantic con `denyWarnings`) rompía el lint al sumarlos, y se descartaron `eslint-disable` y overrides en `.oxlintrc.json`.
 
 Decisiones:
 - `stageAllUnstaged` usa `git add -u`: stagea solo tracked (modificados y borrados) y no toca untracked, con un solo comando.
