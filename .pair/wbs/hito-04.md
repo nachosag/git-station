@@ -10,7 +10,7 @@
 
 - [x] t24 — operaciones git de stage/unstage (all y por archivo) con tests
 - [x] t25 — operación git de discard de archivo con tests
-- [ ] t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
+- [x] t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
 - [ ] t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
 - [ ] t28 — enter ejecuta unstage all y refresca el estado del repo
 - [ ] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
@@ -93,3 +93,54 @@ Verificación: código — `bun test files-discard` y `bun run gate`:
   - `discardFile(repo, 'c.txt')` sobre un archivo solo-staged es no-op silencioso: no rechaza, `readFiles` mantiene `c.txt` en `staged` (A) y el archivo en disco queda igual.
   - `discardFile(repo, 'c.txt')` sobre un archivo untracked rechaza con el comando y su stderr, sin borrar el archivo: rechaza con un `Error` que empieza con `git restore -- c.txt falló:` y stderr no vacío; `c.txt` sigue untracked en `readFiles` y sigue en disco.
   - `discardFile(repo, 'b.txt')` cuando git falla rechaza con el comando y su stderr y el estado queda intacto: con `.git/index.lock` presente rechaza `/git restore -- b\.txt falló:[\s\S]*index\.lock/u` y `b.txt` sigue modificado en `unstaged`.
+
+### t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
+
+Enunciado:
+El ActionPanel ya abre, navega, busca y togglea descripciones, y su hint anuncia `run: enter`, pero `enter` no ejecuta nada. Esta hoja cablea el primer write real del panel: con una acción efectiva seleccionada, `enter` corre la operación git de esa acción —en esta hoja, `stage all` del grupo unstaged, que delega en la operación de stage all unstaged ya existente— y, si sale bien, refresca el estado del repo abierto para que el Detail y el propio panel muestren los archivos ya movidos de unstaged a staged.
+
+Ejemplo: un repo con `a.txt` modificado (tracked) y otro archivo untracked, el Detail abierto, el panel abierto con el cursor en `stage all` de la categoría `unstaged` y `enter` apretado: el tracked modificado pasa a `staged`, el untracked queda en `untracked`, el Detail y los grupos del panel se re-leen del repo y la categoría `unstaged` del panel desaparece si ya no quedan archivos.
+
+Restricciones:
+
+- El panel no importa ni llama operaciones git: solo reporta qué acción se eligió (`id`); la orquestación —guard de escritura, operación, refresco y error— vive del lado de `Detail`, que ya tiene `repo.path`, `onRefresh` y el patrón `writing` de `toggleStage`.
+- El despacho de `id` a operación es una tabla, sin `switch` de ids.
+- Solo `stage all` del grupo unstaged ejecuta algo en esta hoja; las demás acciones del panel (commit, fetch/pull/push, refresh status, file-*) quedan como están y no rompen nada al apretar `enter`. Las teclas rápidas (`s`, `f`, etc.) y el mouse no entran.
+- Sin red, sin input inline, sin confirmación nueva y sin UI nueva: el error de git va a la consola overlay (`console.error`), como en `toggleStage`; mostrarlo en el panel es t32.
+- Los tests no tocan repos reales del usuario: fixtures con `mkdtempSync`.
+
+Follow up:
+Idea: B+C — el panel delega el `id` elegido en `Detail`, que orquesta (guard, refresh, error) y consulta una tabla `id → operación git`, sin `switch`.
+
+    Panel (enter): void props.onAction(efectivo.id)
+
+    Detail.runAction(id):
+      op = OPS[id]
+      si op no existe: return
+      si writing.current: return
+      writing.current = true
+      try { await op(props.repo.path); await props.onRefresh() }
+      catch e { console.error(e) }
+      finally { writing.current = false }
+
+Decisiones:
+- La tabla `OPS` vive en `src/ui/actions.ts` junto a `ACTIONS`, con `Action.id` tipado como unión de ids y `OPS` como mapa parcial `Partial<Record<ActionId, Op>>` (porque hay acciones sin operación todavía).
+- `enter` sobre una acción sin fila en `OPS` es no-op silencioso, sin log ni aviso.
+- Tras una acción exitosa el panel se cierra y se vuelve al Detail ya refrescado.
+- Error de git: `console.error` a la consola overlay, el guard se libera y el estado queda intacto, sin cambio de UI; mostrar el error en el panel es t32.
+- Si la acción falla, el panel queda abierto (solo `console.error`) para reintentar o cerrar con `x`.
+- Las acciones del panel reusan el mismo ref `writing` de `Detail` que `toggleStage`: un solo guard de write de git sobre el índice.
+
+Pistas:
+  - Reusá el patrón de `toggleStage` en `Detail.tsx` (guard `writing`, `console.error`, `await onRefresh()`): ya es el contrato de la casa para "operación git + refresco + error" (por la idea B+C).
+  - `Panel` ya tiene `efectivo` y el `HintBar` con `run: enter`: conectar `key.name === 'enter'` a `props.onAction(efectivo.id)` sin importar nada de git (por la idea).
+  - Las operaciones `stageAllUnstaged`, `stageAllUntracked`, `unstageAll`, `stageFile`, `unstageFile` y `discardFile` ya existen en `src/core/files.ts` con tests: no escribas operaciones git nuevas (por t24 y t25).
+
+Verificación: visual — pasos numerados sobre un repo de prueba en /tmp:
+  1. Repo de prueba: `git init`, commit de `a.txt`, después modificar `a.txt` y crear `nuevo.txt` sin trackear. Abrir la app (`bun dev`) con ese repo visible en el Listing.
+  2. `enter` en el repo → Detail: `a.txt` en `unstaged (1)`, `nuevo.txt` en `untracked (1)`.
+  3. `p` → panel; cursor en `stage all` de `unstaged`; `enter` → el panel se cierra y el Detail muestra `a.txt` en `staged (1)`, `unstaged` desaparece y `nuevo.txt` sigue en `untracked (1)`.
+  4. `p` de nuevo → la categoría `unstaged` ya no está en el panel; `enter` sobre `refresh status` y sobre `fetch` no hace nada (no cierra el panel, no loguea); cerrar con `x`.
+  5. Fallo: dejar `.git/index.lock` en ese repo, modificar `a.txt`, `p` → `enter` en `stage all` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el Detail conserva `a.txt` en `unstaged`; cerrar con `x`.
+  6. `bun run gate` pasa limpio.
+
