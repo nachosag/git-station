@@ -108,3 +108,10 @@ export async function unstageAll(repo: string): Promise<void> {
     throw new Error(`git restore --staged -- . falló: ${result.stderr}`)
   }
 }
+
+export async function discardFile(repo: string, path: string): Promise<void> {
+  const result = await runGit(repo, ['restore', '--', path])
+
+  if (result.exitCode !== 0)
+    throw new Error(`git restore -- ${path} falló: ${result.stderr}`)
+}
