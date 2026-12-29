@@ -13,7 +13,7 @@
 - [x] t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
 - [x] t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
 - [x] t28 — enter ejecuta unstage all y refresca el estado del repo
-- [ ] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
+- [x] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
 - [ ] t30 — discard pide confirmación explícita antes de tocar el archivo
 - [ ] t31 — refresh status re-lee los grupos del repo abierto
 - [ ] t32 — mostrar el error de git en el panel cuando una acción falla
@@ -230,3 +230,84 @@ Verificación: visual — pasos numerados sobre un repo de prueba en /tmp:
   4. `p` de nuevo → la categoría `staged` ya no está en el panel; `enter` sobre `refresh status` y sobre `fetch` no hace nada (no cierra el panel, no loguea); cerrar con `x`.
   5. Fallo: repo con `git init` y un archivo staged sin commits (unborn HEAD): `enter` → Detail, `p` → `enter` en `unstage all` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el Detail conserva el archivo en `staged`; cerrar con `x`.
   6. `bun run gate` pasa limpio.
+
+### t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
+
+Enunciado:
+El ActionPanel ya abre, navega, busca y togglea descripciones, y `enter` ya ejecuta las acciones de repo del panel (`stage all` de unstaged y untracked, `unstage all`), pero la acción de archivo de la categoría `file` no hace nada: su id (`file-stage`) no tiene operación en la tabla que despacha `enter`, y además el panel la muestra siempre con el label `stage/unstage`, aunque el cursor esté sobre un archivo ya staged. Esta hoja cablea `enter` sobre la acción de archivo: tiene que ejecutar stage o unstage según el grupo de la fila del cursor en el Detail y refrescar el estado del repo abierto, y el panel tiene que ofrecer una sola acción con el label que corresponde —`stage` si la fila está en unstaged o untracked, `unstage` si está en staged— en vez de `stage/unstage`.
+
+Ejemplo: en el Detail con `b.txt` modificado en unstaged, el cursor sobre esa fila y `p` apretado, la categoría `file` muestra `stage`; `enter` stagea `b.txt`, cierra el panel, refresca el Detail y el archivo aparece en `staged` con el cursor siguiendo a `b.txt`. Si el cursor está sobre una fila de `staged`, la categoría `file` muestra `unstage`; `enter` destagea el archivo y lo devuelve a `unstaged` o `untracked` según corresponda, también con el panel cerrado y el cursor sobre el archivo movido. Si el archivo es un rename staged (`viejo → nuevo`), el destage usa los dos paths y el rename se deshace del índice completo.
+
+Restricciones:
+
+- Stage/unstage no es destructivo: no lleva confirmación explícita.
+- El panel muestra una sola acción de archivo para stage/unstage, con label `stage` o `unstage` y desc propio (`stage this file` / `unstage this file`), según el grupo de la fila del cursor; `file-discard` sigue visible en todos los grupos y es t30.
+- La acción de archivo comparte la orquestación de `runAction`: guard de escritura en vuelo (el mismo `writing` de `space`), refresco con `onRefresh()`, cierre del panel solo si la operación y el refresco salen bien, y error de git a la consola overlay (`console.error`) dejando el panel abierto y el estado intacto.
+- Después del refresco el cursor sigue al archivo movido, igual que `space`.
+- `space` en el Detail queda como está: esta hoja solo cablea `enter` del panel.
+- Sin teclas rápidas nuevas, sin mouse, sin UI nueva, sin red y sin input inline.
+- Un path puede estar en dos grupos a la vez: la acción depende del grupo de la fila del cursor, no solo del path.
+- Repo sin archivos: la categoría `file` no aparece y no hay acción que ejecutar.
+- Paths con espacios y acentos tienen que sobrevivir al comando.
+
+Follow up:
+Idea: C — dos tablas por ámbito: `OPERATIONS` sigue siendo solo de acciones de repo con su firma `(repo)` y `FILE_OPERATIONS` aloja las de archivo con la firma que necesita el archivo; el label `stage`/`unstage` son dos acciones con id propio filtradas por el grupo del cursor.
+
+    // src/ui/actions.ts
+    type FileOp = (repo, file: FileEntry) => Promise<void>
+    Action.when?: 'staged' | 'pending'    // ausente = visible siempre
+
+    ACTIONS:
+      { id: 'file-stage',   category: 'file', label: 'stage',   desc: 'stage this file',   when: 'pending' }
+      { id: 'file-unstage', category: 'file', label: 'unstage', desc: 'unstage this file', when: 'staged'  }
+      // file-discard queda sin when: se muestra en cualquier grupo
+
+    FILE_OPERATIONS:
+      'file-stage':   (repo, file) => stageFile(repo, file.path)
+      'file-unstage': (repo, file) => unstageFile(repo, file.path, file.oldPath)
+
+    // Panel: filtra visibles con when según props.group
+    visible(a) = a.when === undefined || (a.when === 'staged') === (props.group === 'staged')
+
+    // Detail: runAction(id) con orquestación única
+    if writing.current || !props.repo: return
+    fileOp = id ? FILE_OPERATIONS[id] : undefined
+    repoOp = id ? OPERATIONS[id] : undefined
+    row = rows[selected]
+    if fileOp && !row: return
+    writing.current = true
+    if fileOp: followPath.current = row.file.path
+    try:
+      op = fileOp ?? repoOp
+      if op: await (fileOp ? fileOp(repo.path, row.file) : repoOp(repo.path))
+      else: return
+      await props.onRefresh()
+      setOpen(false)
+    catch e:
+      followPath.current = null
+      console.error(e)
+    finally:
+      writing.current = false
+
+Decisiones:
+- Dos tablas por ámbito (`OPERATIONS` para repo, `FILE_OPERATIONS` para archivo) porque las firmas son distintas y las ops de repo no deben cargar un archivo que no usan.
+- Dos acciones con id propio (`file-stage` label `stage`, `file-unstage` label `unstage`) con desc propio: el id mapea 1:1 a una operación, la búsqueda matchea el label real y ninguna operación inspecciona el grupo.
+- `Action.when?: 'staged' | 'pending'` (ausente = visible siempre): `Panel` filtra por grupo sin hardcodear ids.
+- Adapters en `FILE_OPERATIONS` a `stageFile` y `unstageFile` (con `oldPath`): `src/core/files.ts` y sus tests quedan intactos.
+- `runAction` sigue siendo el único lugar de la orquestación (guard, refresco, cierre del panel, `console.error`); si la operación falla el panel queda abierto.
+- El cursor sigue al archivo movido con el `followPath` que ya usa `space`.
+- `space` (`toggleStage`) queda como está: la hoja solo cablea `enter`.
+
+Pistas:
+  - Reusá el patrón de `toggleStage` en `Detail.tsx` (`writing`, `followPath`, `console.error`) y el `await onRefresh()` + `setOpen(false)` que ya tiene `runAction`; no escribas una tercera orquestación (por la idea C).
+  - `Panel` ya recibe `props.group: FileGroup | null` y arma `visibles` con un `.filter`: sumale ahí la condición de `when` y no cambies nada más del render (por la decisión del campo `when`).
+  - Importá `FileEntry` con `import type` en `actions.ts` (`verbatimModuleSyntax`) y corré `bun run fmt` para el orden de imports (por las trampas del stack).
+  - No toques `src/core/files.ts`: las operaciones de stage/unstage por archivo ya existen y tienen tests (por la decisión de adapters).
+
+Verificación: visual — correr `bun dev` sobre un repo de prueba en /tmp y recorrer el flujo Detail ↔ Panel:
+  1. Repo de prueba: `git init`, commit de `a.txt` y `b.txt`; modificar `a.txt` sin stagear (unstaged), modificar `b.txt` y stagearlo (staged), y crear `nuevo.txt` sin trackear (untracked). Abrir la app (`bun dev`) con ese repo visible en el Listing y entrar con `enter`.
+  2. Cursor sobre `a.txt` (unstaged) → `p`: la categoría `file` muestra `stage` (con `+`, desc `stage this file`) y no `stage/unstage`; `enter` → el panel se cierra, `a.txt` pasa a `staged`, los contadores se actualizan y el cursor queda sobre `a.txt`.
+  3. Cursor sobre una fila de `staged` → `p`: la categoría `file` muestra `unstage`; `enter` → el panel se cierra y el archivo vuelve a `unstaged` (o a `untracked` si era nuevo), con el cursor sobre ese archivo.
+  4. Rename staged: commitear `viejo.txt` y después `git mv viejo.txt nuevo.txt` en el repo; cursor sobre la fila `viejo → nuevo` en staged → `p` muestra `unstage`; `enter` → el panel se cierra y el rename se deshace del índice completo (`staged` queda vacío para esos paths; `viejo.txt` aparece en `unstaged` y `nuevo.txt` en `untracked`).
+  5. Fallo: dejar `.git/index.lock` en el repo y tocar un archivo; pararse sobre su fila → `p` → `enter` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el archivo sigue en su grupo; cerrar con `x`.
+  6. `space` sobre un archivo en el Detail sigue stageando/destageando igual que antes, y `bun run gate` pasa limpio.
