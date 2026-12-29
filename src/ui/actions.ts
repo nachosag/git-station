@@ -1,7 +1,10 @@
 import {
+  type FileEntry,
   stageAllUnstaged,
   stageAllUntracked,
+  stageFile,
   unstageAll,
+  unstageFile,
 } from '../core/files.ts'
 
 export type Category = 'staged' | 'unstaged' | 'untracked' | 'repo' | 'file'
@@ -15,6 +18,7 @@ export type Action = {
   desc?: string
   key?: string
   danger?: boolean
+  when?: 'staged' | 'pending'
 }
 
 export type ActionID =
@@ -28,6 +32,7 @@ export type ActionID =
   | 'refresh-status'
   | 'file-discard'
   | 'file-stage'
+  | 'file-unstage'
 
 export const CATEGORIES: readonly Category[] = [
   'staged',
@@ -94,8 +99,16 @@ export const ACTIONS: readonly Action[] = [
   {
     id: 'file-stage',
     category: 'file',
-    label: 'stage/unstage',
-    desc: 'toggle this file between staged and unstaged',
+    label: 'stage',
+    desc: 'stage this file',
+    when: 'pending',
+  },
+  {
+    id: 'file-unstage',
+    category: 'file',
+    label: 'unstage',
+    desc: 'unstage this file',
+    when: 'staged',
   },
   {
     id: 'file-discard',
@@ -106,10 +119,32 @@ export const ACTIONS: readonly Action[] = [
   },
 ]
 
-export const OPERATIONS: Partial<
+export const REPO_OPERATIONS: Partial<
   Record<ActionID, (path: string) => Promise<void>>
 > = {
   'stage-all-unstaged': stageAllUnstaged,
   'stage-all-untracked': stageAllUntracked,
   'unstage-all': unstageAll,
+}
+
+export const FILE_OPERATIONS: Partial<
+  Record<ActionID, (repo: string, file: FileEntry) => Promise<void>>
+> = {
+  'file-stage': (repo, file): Promise<void> => stageFile(repo, file.path),
+  'file-unstage': (repo, file): Promise<void> =>
+    unstageFile(repo, file.path, file.oldPath),
+}
+
+export function operationFor(
+  id: ActionID,
+  file: FileEntry | undefined,
+): ((repo: string) => Promise<void>) | null {
+  const fileOp = FILE_OPERATIONS[id]
+
+  if (fileOp !== undefined)
+    return file === undefined
+      ? null
+      : (repo: string): Promise<void> => fileOp(repo, file)
+
+  return REPO_OPERATIONS[id] ?? null
 }

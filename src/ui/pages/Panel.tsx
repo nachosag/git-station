@@ -42,7 +42,9 @@ export function Panel(props: {
     ACTIONS.filter(
       (a) =>
         a.category === category &&
-        (q === '' || a.label.toLowerCase().includes(q)),
+        (q === '' || a.label.toLowerCase().includes(q)) &&
+        (a.when === undefined ||
+          (a.when === 'staged') === (props.group === 'staged')),
     ),
   )
   const visibleCategories = categories.filter((category) =>

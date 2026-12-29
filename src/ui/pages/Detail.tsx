@@ -11,7 +11,7 @@ import {
   stageFile,
   unstageFile,
 } from '../../core/files.ts'
-import { type ActionID, OPERATIONS } from '../actions.ts'
+import { type ActionID, FILE_OPERATIONS, operationFor } from '../actions.ts'
 import { HintBar } from '../components/HintBar.tsx'
 import { Metadata } from '../components/Metadata.tsx'
 import { THEMES } from '../theme.ts'
@@ -83,19 +83,24 @@ export function Detail(props: {
   }
 
   const runAction = async (id: ActionID | undefined): Promise<void> => {
-    if (!id) return
+    if (!id || writing.current || !props.repo) return
 
-    const operation = OPERATIONS[id]
+    const row = rows[selected]
+    const operation = operationFor(id, row?.file)
 
-    if (!operation || writing.current || !props.repo) return
+    if (operation === null) return
 
     writing.current = true
+
+    if (FILE_OPERATIONS[id] !== undefined && row !== undefined)
+      followPath.current = row.file.path
 
     try {
       await operation(props.repo.path)
       await props.onRefresh()
       setOpen(false)
     } catch (e) {
+      followPath.current = null
       console.error(e)
     } finally {
       writing.current = false
