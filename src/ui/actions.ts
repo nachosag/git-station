@@ -1,4 +1,8 @@
-import { stageAllUnstaged, stageAllUntracked } from '../core/files.ts'
+import {
+  stageAllUnstaged,
+  stageAllUntracked,
+  unstageAll,
+} from '../core/files.ts'
 
 export type Category = 'staged' | 'unstaged' | 'untracked' | 'repo' | 'file'
 
@@ -107,4 +111,5 @@ export const OPERATIONS: Partial<
 > = {
   'stage-all-unstaged': stageAllUnstaged,
   'stage-all-untracked': stageAllUntracked,
+  'unstage-all': unstageAll,
 }
