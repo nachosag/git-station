@@ -11,7 +11,7 @@
 - [x] t24 — operaciones git de stage/unstage (all y por archivo) con tests
 - [x] t25 — operación git de discard de archivo con tests
 - [x] t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
-- [ ] t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
+- [x] t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
 - [ ] t28 — enter ejecuta unstage all y refresca el estado del repo
 - [ ] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
 - [ ] t30 — discard pide confirmación explícita antes de tocar el archivo
@@ -144,3 +144,45 @@ Verificación: visual — pasos numerados sobre un repo de prueba en /tmp:
   5. Fallo: dejar `.git/index.lock` en ese repo, modificar `a.txt`, `p` → `enter` en `stage all` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el Detail conserva `a.txt` en `unstaged`; cerrar con `x`.
   6. `bun run gate` pasa limpio.
 
+
+### t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
+
+Enunciado:
+El ActionPanel ya ejecuta `stage all` del grupo unstaged desde `enter`, pero la acción `stage all` de la categoría `untracked` no hace nada: su id (`stage-all-untracked`) no tiene fila en la tabla `OPERATIONS`. Esta hoja cablea esa fila para que, con la acción efectiva seleccionada en `untracked`, `enter` corra `stageAllUntracked` sobre el repo abierto y, si sale bien, refresque el estado y cierre el panel de vuelta al Detail ya actualizado: los untracked pasan a staged y los tracked modificados quedan en unstaged, sin tocarse.
+
+Ejemplo: repo con `a.txt` modificado (tracked) y `nuevo.txt` sin trackear; Detail abierto, `p`, cursor en `stage all` de la categoría `untracked`, `enter`: `nuevo.txt` aparece en `staged`, `a.txt` sigue en `unstaged`, y la categoría `untracked` desaparece del panel y del Detail al refrescar si no quedan más archivos sin trackear.
+
+Restricciones:
+
+- La única pieza de código nueva es la fila en `OPERATIONS` de `src/ui/actions.ts`; `Detail.tsx` y `Panel.tsx` no cambian (el guard `writing`, el refresco, el cierre del panel y el `console.error` ya vienen de t26).
+- Sin teclas rápidas nuevas, sin UI nueva, sin red y sin confirmación nueva.
+- Las demás acciones sin fila (`commit`, `fetch`, `pull`, `push`, `refresh-status`, `unstage-all`, `file-stage`, `file-discard`) siguen siendo no-op silencioso al apretar `enter`.
+
+Follow up:
+Idea: A — una fila más en la tabla `OPERATIONS` de `src/ui/actions.ts`, que apunta a `stageAllUntracked`; toda la orquestación la aporta `runAction` de `Detail` desde t26.
+
+    // src/ui/actions.ts
+    import { stageAllUnstaged, stageAllUntracked } from '../core/files.ts'
+    OPERATIONS = {
+      'stage-all-unstaged': stageAllUnstaged,
+      'stage-all-untracked': stageAllUntracked,
+    }
+
+Decisiones:
+- Una fila en `OPERATIONS` y nada más: `runAction` de `Detail` ya cubre el guard `writing`, el `await onRefresh()`, el cierre del panel y el `console.error` (por t26).
+- `stage-all-untracked` se despacha a `stageAllUntracked` de `src/core/files.ts`: la no-op silenciosa con la lista vacía ya la definió t24, y el panel además oculta la categoría si no hay untracked.
+- Sin tecla rápida para `stage all` de untracked: la hoja queda solo en `enter`, como el resto de las acciones que no traen `key`.
+- Verificación visual, sin tests nuevos: la hoja no agrega lógica propia y el suite no tiene tests de `Detail`/`Panel`.
+
+Pistas:
+  - Agregá la fila junto a la de `stage-all-unstaged` en `OPERATIONS` (`src/ui/actions.ts`): la tabla ya es un mapa parcial por `ActionID`, así que alcanza con la entrada nueva (por la idea A).
+  - No toques `Detail.tsx` ni `Panel.tsx`: `Panel` ya manda el id efectivo y `Detail.runAction` ya ejecuta la operación y refresca (por la decisión de una fila y nada más).
+  - Sumá `stageAllUntracked` al import que ya trae `stageAllUnstaged` y corré `bun run fmt` si hace falta: `bun fmt` es el que ordena specifiers (por la convención de la casa).
+
+Verificación: visual — pasos numerados sobre un repo de prueba en /tmp:
+  1. Repo de prueba: `git init`, commit de `a.txt`, después modificar `a.txt` y crear `nuevo.txt` sin trackear. Abrir la app (`bun dev`) con ese repo visible en el Listing.
+  2. `enter` en el repo → Detail: `a.txt` en `unstaged (1)`, `nuevo.txt` en `untracked (1)`.
+  3. `p` → panel; cursor en `stage all` de `untracked`; `enter` → el panel se cierra y el Detail muestra `nuevo.txt` en `staged (1)`, `a.txt` sigue en `unstaged (1)` y `untracked` desaparece.
+  4. `p` de nuevo → la categoría `untracked` ya no está; `enter` sobre `refresh status` y sobre `fetch` no hace nada (no cierra el panel, no loguea); cerrar con `x`.
+  5. Fallo: dejar `.git/index.lock` en ese repo, crear otro archivo untracked, `p` → `enter` en `stage all` de `untracked` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el Detail conserva el archivo en `untracked`; cerrar con `x`.
+  6. `bun run gate` pasa limpio.
