@@ -12,7 +12,7 @@
 - [x] t25 — operación git de discard de archivo con tests
 - [x] t26 — enter ejecuta stage all del grupo unstaged y refresca el estado del repo
 - [x] t27 — enter ejecuta stage all del grupo untracked y refresca el estado del repo
-- [ ] t28 — enter ejecuta unstage all y refresca el estado del repo
+- [x] t28 — enter ejecuta unstage all y refresca el estado del repo
 - [ ] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
 - [ ] t30 — discard pide confirmación explícita antes de tocar el archivo
 - [ ] t31 — refresh status re-lee los grupos del repo abierto
@@ -185,4 +185,48 @@ Verificación: visual — pasos numerados sobre un repo de prueba en /tmp:
   3. `p` → panel; cursor en `stage all` de `untracked`; `enter` → el panel se cierra y el Detail muestra `nuevo.txt` en `staged (1)`, `a.txt` sigue en `unstaged (1)` y `untracked` desaparece.
   4. `p` de nuevo → la categoría `untracked` ya no está; `enter` sobre `refresh status` y sobre `fetch` no hace nada (no cierra el panel, no loguea); cerrar con `x`.
   5. Fallo: dejar `.git/index.lock` en ese repo, crear otro archivo untracked, `p` → `enter` en `stage all` de `untracked` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el Detail conserva el archivo en `untracked`; cerrar con `x`.
+  6. `bun run gate` pasa limpio.
+
+### t28 — enter ejecuta unstage all y refresca el estado del repo
+
+Enunciado:
+El ActionPanel ya ejecuta `stage all` de los grupos unstaged y untracked desde `enter`, pero la acción `unstage all` de la categoría `staged` no hace nada: su id (`unstage-all`) no tiene fila en la tabla `OPERATIONS`. Esta hoja cablea esa fila para que, con la acción efectiva seleccionada en `staged`, `enter` corra `unstageAll` sobre el repo abierto y, si sale bien, refresque el estado y cierre el panel de vuelta al Detail ya actualizado: los archivos staged vuelven a `unstaged` (modificados o borrados) o a `untracked` (agregados nuevos), y la categoría `staged` desaparece del panel y del Detail si no queda nada.
+
+Ejemplo: un repo con `a.txt` modificado y stageado y `nuevo.txt` agregado y stageado, el Detail abierto, el panel abierto con el cursor en `unstage all` de la categoría `staged` y `enter` apretado: el panel se cierra, `a.txt` pasa a `unstaged`, `nuevo.txt` vuelve a `untracked` como `?` y la categoría `staged` desaparece.
+
+Restricciones:
+
+- La única pieza de código nueva es la fila en `OPERATIONS` de `src/ui/actions.ts`; `Detail.tsx` y `Panel.tsx` no cambian (el guard `writing`, el refresco, el cierre del panel y el `console.error` ya vienen de t26).
+- Sin teclas rápidas nuevas, sin UI nueva, sin red y sin confirmación nueva.
+- Las demás acciones sin fila (`commit`, `fetch`, `pull`, `push`, `refresh-status`, `file-stage`, `file-discard`) siguen siendo no-op silencioso al apretar `enter`.
+- Sobre un repo sin commits (unborn HEAD), `unstageAll` rechaza con el error de git (t24): `runAction` lo manda a la consola overlay, deja el panel abierto y no cambia el estado.
+
+Follow up:
+Idea: A — una fila más en la tabla `OPERATIONS` de `src/ui/actions.ts`, que apunta a `unstageAll`; toda la orquestación la aporta `runAction` de `Detail` desde t26.
+
+    // src/ui/actions.ts
+    import { stageAllUnstaged, stageAllUntracked, unstageAll } from '../core/files.ts'
+    OPERATIONS = {
+      'stage-all-unstaged': stageAllUnstaged,
+      'stage-all-untracked': stageAllUntracked,
+      'unstage-all': unstageAll,
+    }
+
+Decisiones:
+- Una fila en `OPERATIONS` y nada más: `runAction` de `Detail` ya cubre el guard `writing`, el `await onRefresh()`, el cierre del panel y el `console.error` (por t26).
+- `unstage-all` se despacha a `unstageAll` de `src/core/files.ts`: el rechazo en repo sin commits ya lo definió t24 y `runAction` lo loguea sin cerrar el panel.
+- Sin tecla rápida para `unstage all`: la hoja queda solo en `enter`, como el resto de las acciones sin `key`.
+- Verificación visual, sin tests nuevos: la hoja no agrega lógica propia y el suite no tiene tests de `Detail`/`Panel`.
+
+Pistas:
+  - Agregá la fila junto a las de stage all en `OPERATIONS` (`src/ui/actions.ts`): la tabla ya es un mapa parcial por `ActionID`, así que alcanza con la entrada nueva (por la idea A).
+  - No toques `Detail.tsx` ni `Panel.tsx`: `Panel` ya manda el id efectivo y `Detail.runAction` ya ejecuta la operación, refresca y cierra (por la decisión de una fila y nada más).
+  - Sumá `unstageAll` al import que ya trae `stageAllUnstaged` y corré `bun run fmt` si hace falta: `bun fmt` es el que ordena specifiers (por la convención de la casa).
+
+Verificación: visual — pasos numerados sobre un repo de prueba en /tmp:
+  1. Repo de prueba: `git init`, commit de `a.txt`, después modificar `a.txt` y crear `nuevo.txt`; stagear los dos (`git add -A`). Abrir la app (`bun dev`) con ese repo visible en el Listing.
+  2. `enter` en el repo → Detail: `a.txt` (M) y `nuevo.txt` (A) en `staged (2)`, sin `unstaged` ni `untracked`.
+  3. `p` → panel; cursor en `unstage all` de la categoría `staged`; `enter` → el panel se cierra y el Detail muestra `a.txt` en `unstaged (1)`, `nuevo.txt` en `untracked (1)` y `staged` desaparece.
+  4. `p` de nuevo → la categoría `staged` ya no está en el panel; `enter` sobre `refresh status` y sobre `fetch` no hace nada (no cierra el panel, no loguea); cerrar con `x`.
+  5. Fallo: repo con `git init` y un archivo staged sin commits (unborn HEAD): `enter` → Detail, `p` → `enter` en `unstage all` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el Detail conserva el archivo en `staged`; cerrar con `x`.
   6. `bun run gate` pasa limpio.
