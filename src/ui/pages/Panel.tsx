@@ -28,6 +28,7 @@ export function Panel(props: {
 }): ReactNode {
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
+  const [armedId, setArmedId] = useState<string | null>(null)
   const [showDescription, setShowDescription] = useState(false)
   const search = useSearch()
 
@@ -58,14 +59,14 @@ export function Panel(props: {
   }
 
   useKeyboard((key) => {
-    if (
-      search.mode === 'navigation' &&
-      key.name === 'c' &&
-      key.sequence === 'c'
-    ) {
-      if (props.renderer.console.visible) props.renderer.console.hide()
-      else props.renderer.console.show()
-      return
+    if (search.mode !== 'typing') {
+      if (key.name === 'c' && key.sequence === 'c') {
+        if (armedId !== null) setArmedId(null)
+        if (props.renderer.console.visible) props.renderer.console.hide()
+        else props.renderer.console.show()
+        return
+      }
+      if (armedId !== null && key.name !== 'return') setArmedId(null)
     }
 
     if (props.renderer.console.visible) return
@@ -76,7 +77,13 @@ export function Panel(props: {
     }
 
     if (key.name === 'return') {
-      props.onAction(effective?.id)
+      if (effective === undefined) return
+      if (effective.danger === true && armedId !== effective.id) {
+        setArmedId(effective.id)
+        return
+      }
+      setArmedId(null)
+      props.onAction(effective.id)
       return
     }
 
@@ -164,6 +171,7 @@ export function Panel(props: {
               category={category}
               actions={visibles.filter((a) => a.category === category)}
               selectedId={effective?.id}
+              armedId={armedId}
               file={props.file}
               isFirst={index === 0}
               showDesc={showDescription}
@@ -189,6 +197,7 @@ function CategoryRow(props: {
   category: Category
   actions: readonly Action[]
   selectedId: string | undefined
+  armedId: string | null
   file: FileEntry | null
   isFirst: boolean
   showDesc: boolean
@@ -221,6 +230,7 @@ function CategoryRow(props: {
           key={action.id}
           action={action}
           isSelected={props.selectedId === action.id}
+          armed={props.armedId === action.id}
           showDesc={props.showDesc}
         />
       ))}
@@ -231,11 +241,13 @@ function CategoryRow(props: {
 function ActionRow(props: {
   action: Action
   isSelected: boolean
+  armed: boolean
   showDesc: boolean
 }): ReactNode {
+  const danger = props.action.danger === true || props.armed
   const label = (
-    <text fg={props.action.danger === true ? THEMES.warning : THEMES.text}>
-      {props.action.label}
+    <text fg={danger ? THEMES.warning : THEMES.text}>
+      {props.armed ? 'press enter to confirm' : props.action.label}
     </text>
   )
   const key =

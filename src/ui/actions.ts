@@ -1,4 +1,5 @@
 import {
+  discardFile,
   type FileEntry,
   stageAllUnstaged,
   stageAllUntracked,
@@ -133,6 +134,7 @@ export const FILE_OPERATIONS: Partial<
   'file-stage': (repo, file): Promise<void> => stageFile(repo, file.path),
   'file-unstage': (repo, file): Promise<void> =>
     unstageFile(repo, file.path, file.oldPath),
+  'file-discard': (repo, file): Promise<void> => discardFile(repo, file.path),
 }
 
 export function operationFor(
