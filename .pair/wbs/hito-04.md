@@ -311,3 +311,70 @@ Verificación: visual — correr `bun dev` sobre un repo de prueba en /tmp y rec
   4. Rename staged: commitear `viejo.txt` y después `git mv viejo.txt nuevo.txt` en el repo; cursor sobre la fila `viejo → nuevo` en staged → `p` muestra `unstage`; `enter` → el panel se cierra y el rename se deshace del índice completo (`staged` queda vacío para esos paths; `viejo.txt` aparece en `unstaged` y `nuevo.txt` en `untracked`).
   5. Fallo: dejar `.git/index.lock` en el repo y tocar un archivo; pararse sobre su fila → `p` → `enter` → la consola overlay (`c`) muestra el error de git, el panel queda abierto y el archivo sigue en su grupo; cerrar con `x`.
   6. `space` sobre un archivo en el Detail sigue stageando/destageando igual que antes, y `bun run gate` pasa limpio.
+
+### t30 — discard pide confirmación explícita antes de tocar el archivo
+
+Enunciado:
+El ActionPanel ya ejecuta las acciones de repo y de archivo desde `enter`, pero `discard changes` (id `file-discard`, `danger: true`, visible en los tres grupos) no tiene fila en las tablas de operaciones: `enter` sobre ella es no-op silencioso y no toca nada. Falta cablear la acción a `discardFile(repo, file.path)` y, porque es destructiva, exigir confirmación explícita antes de tocar el archivo: `enter` sobre una acción destructiva la arma en vez de ejecutarla y un segundo `enter` la ejecuta; cualquier otra tecla la desarma y hace lo suyo. Armada, la fila reemplaza su label por `press enter to confirm` en `warning` y conserva su descripción; el HintBar queda igual (`run: enter`). En modo búsqueda (`?`), `enter` sigue confirmando la query y no arma ni ejecuta.
+
+Ejemplo: repo con `a.txt` modificado en unstaged, el Detail abierto, el cursor sobre esa fila y `p` apretado: la categoría `file` muestra `discard changes` en warning; `enter` → la fila pasa a `press enter to confirm` (warning), el HintBar sigue diciendo `run: enter`, y `a.txt` sigue modificado en disco y en `unstaged`; `enter` de nuevo → el panel se cierra, `a.txt` vuelve al contenido del índice y `unstaged` desaparece. Si en vez del segundo `enter` se aprieta `j`/`k`, `+`, `?`, `esc` o `x`, la fila vuelve a `discard changes` sin tocar el archivo y la tecla hace lo suyo. Si git falla (`.git/index.lock`), la consola overlay muestra el error, el panel queda abierto, la fila ya está desarmada y el archivo sigue modificado. Sobre un untracked la confirmación lleva al error de git de `discardFile` (no borra el archivo); sobre un archivo solo-staged es un no-op silencioso.
+
+Restricciones:
+
+- `src/core/files.ts` y sus tests no se tocan: `discardFile(repo, path)` ya existe (t25).
+- El panel no importa ni llama git: arma, desarma y reporta el id; `Detail.runAction` sigue siendo la única orquestación (guard `writing`, refresco, cierre del panel, `console.error`).
+- Se arma por `danger: true` de la tabla `ACTIONS`, sin ids hardcodeados en `Panel`.
+- El estado armado vive en `Panel` (`useState`); en `Detail` solo cambia la fila de `file-discard` en `FILE_OPERATIONS`.
+- `file-discard` sigue visible en todos los grupos (7a).
+- Sin teclas rápidas nuevas, sin UI nueva fuera del label armado (el prototipo `.pair/prototipes/ActionPanel.html` ya define el estado), sin red y sin input inline.
+- El armado se desarma siempre al ejecutar: si git falla, reintentar pide dos `enter` otra vez.
+
+Follow up:
+Idea: A — confirmación en la misma fila del panel, en dos pasos: el estado armado vive en `Panel` (`useState` local), se arma con `enter` sobre cualquier acción `danger: true`, se desarma con cualquier tecla que no sea el segundo `enter`, y el segundo `enter` ejecuta la acción por el camino de siempre (`onAction` → `Detail.runAction`).
+
+    // Panel
+    [armedId, setArmedId] = useState<string | null>(null)
+    labelDe(a) = a.id === armedId ? 'press enter to confirm' : a.label
+
+    onKey(key):
+      si search.mode === 'typing': (sin cambios: enter confirma la query)
+      si armedId !== null && key.name !== 'return': setArmedId(null)   // desarma y sigue su curso
+      si key.name === 'return':
+        si !effective: return
+        si effective.danger:
+          si armedId === effective.id: setArmedId(null); onAction(effective.id)
+          si no: setArmedId(effective.id)
+          return
+        onAction(effective.id)   // resto de acciones, como hoy
+      ...resto de teclas, como hoy
+
+    // src/ui/actions.ts
+    FILE_OPERATIONS['file-discard'] = (repo, file) => discardFile(repo, file.path)
+
+Decisiones:
+- Estado de armado local al `Panel` (`useState` con el id armado): muere con el panel y no requiere plomería con `Detail`.
+- Se arma por `danger: true` de `Action` (2a): data-driven, sin ids hardcodeados; si aparece otra destructiva ya pide confirmación.
+- Cualquier tecla que no sea el segundo `enter` desarma y hace lo suyo (3a): regla única, imposible que quede armado de rebote; el `esc` de siempre sigue ganando.
+- Armada, la fila reemplaza su label por `press enter to confirm` en `warning` y conserva su `desc`; el HintBar queda igual (6b).
+- El armado se desarma siempre al ejecutar (5a): si git falla, reintentar pide dos `enter` otra vez.
+- `file-discard` sigue visible en todos los grupos (7a): sobre untracked el error de git va a consola y sobre solo-staged es no-op silencioso.
+- `file-discard` se despacha a `discardFile(repo, file.path)` por un adapter en `FILE_OPERATIONS`, espejo de `file-stage`/`file-unstage`, sin tocar `src/core/files.ts`.
+- El prototipo `.pair/prototipes/ActionPanel.html` se actualizó con el estado armado interactivo (referencia visual de autoridad del label y el `warning`).
+- Verificación visual, sin tests nuevos: la hoja no agrega lógica pura testeable y el suite no tiene tests de UI.
+
+Pistas:
+  - Armá el estado con `useState<string | null>(null)` y comparalo por `id`: `effective` ya es la acción bajo el cursor y `selected` puede ser `null` con fallback a la primera (por la idea A).
+  - En el handler de `Panel`, el desarme va antes de todo lo demás (salvo el bloque de `search.mode === 'typing'`) y el armado antes de despachar `onAction`; así el segundo `enter` desarma y ejecuta en la misma tecla (por la decisión del desarme).
+  - Pintá el label armado con el mismo `danger` que `ActionRow` ya mapea a `THEMES.warning`, y no toques el HintBar ni agregues tokens (por 6b).
+  - Agregá la fila de `file-discard` en `FILE_OPERATIONS` (`src/ui/actions.ts`) importando `discardFile` de `core/files.ts`: `runAction` y `operationFor` ya orquestan guard, refresco, cierre y `console.error` (por t26 y t29).
+  - Corré `bun run fmt` si tocás imports: `bun fmt` es el que ordena specifiers.
+
+Verificación: visual — pasos numerados sobre un repo de prueba en /tmp con `bun dev`:
+  1. `git init`, commit de `a.txt`, modificar `a.txt` sin stagear (`unstaged`). Abrir la app con ese repo visible y entrar al Detail.
+  2. `p` → cursor sobre `discard changes` de `file` (label normal, en warning): `enter` → la fila pasa a `press enter to confirm` (warning), el HintBar sigue diciendo `run: enter`, y `a.txt` sigue modificado en disco y en `unstaged`.
+  3. Desarmar: con la fila armada apretar `j`/`k`, `+`, `?` o `esc` → la fila vuelve a `discard changes` sin tocar el archivo (y la tecla hace lo suyo). `enter` (arma) + `x` → cierra sin tocar el archivo; `p` de nuevo → la fila aparece normal, no armada.
+  4. Confirmar: `enter` (arma) + `enter` → el panel se cierra, `a.txt` vuelve al contenido del commit y `unstaged` desaparece del Detail y del panel.
+  5. Búsqueda: `?` → tipear `discard` → `enter` confirma la query y NO arma ni ejecuta; `enter` en navegación arma la fila filtrada; `enter` ejecuta.
+  6. Fallo: con `.git/index.lock` en el repo y `a.txt` modificado, `p` → `enter` + `enter` sobre `discard changes` → la consola overlay (`c`) muestra el error de git, el panel queda abierto con la fila desarmada (`discard changes`) y `a.txt` sigue modificado en `unstaged`. Cerrar con `x`.
+  7. Untracked: con `nuevo.txt` sin trackear, cursor en su fila → `p` → `enter` + `enter` sobre `discard changes` → error de git a la consola, el archivo sigue en disco y en `untracked`, panel abierto.
+  8. `bun run gate` pasa limpio.
