@@ -60,9 +60,7 @@ export function Detail(props: {
     if (writing.current || !props.repo) return
 
     const row = rows[selected]
-
     if (!row) return
-
     writing.current = true
     const entry = row.file
     followPath.current = entry.path
@@ -75,11 +73,9 @@ export function Detail(props: {
       }
 
       await props.onRefresh()
-    } catch (error) {
+    } catch (e) {
       followPath.current = null
-      console.error(
-        error instanceof Error ? error.message.trim() : String(error),
-      )
+      console.error(e instanceof Error ? e.message.trim() : String(e))
     } finally {
       writing.current = false
     }
@@ -92,7 +88,6 @@ export function Detail(props: {
     const operation = operationFor(id, row?.file)
 
     if (operation === null) return
-
     writing.current = true
 
     if (FILE_OPERATIONS[id] !== undefined && row !== undefined)
