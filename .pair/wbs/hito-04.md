@@ -15,7 +15,6 @@
 - [x] t28 — enter ejecuta unstage all y refresca el estado del repo
 - [x] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
 - [x] t30 — discard pide confirmación explícita antes de tocar el archivo
-- [ ] t31 — refresh status re-lee los grupos del repo abierto
 - [ ] t32 — mostrar el error de git en el panel cuando una acción falla
 
 ## Plan
