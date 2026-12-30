@@ -15,7 +15,7 @@
 - [x] t28 — enter ejecuta unstage all y refresca el estado del repo
 - [x] t29 — enter ejecuta stage/unstage del archivo del cursor y refresca el estado del repo
 - [x] t30 — discard pide confirmación explícita antes de tocar el archivo
-- [ ] t32 — mostrar el error de git en el panel cuando una acción falla
+- [x] t32 — estandarizar la salida de errores de la app por la consola overlay
 
 ## Plan
 
@@ -377,3 +377,73 @@ Verificación: visual — pasos numerados sobre un repo de prueba en /tmp con `b
   6. Fallo: con `.git/index.lock` en el repo y `a.txt` modificado, `p` → `enter` + `enter` sobre `discard changes` → la consola overlay (`c`) muestra el error de git, el panel queda abierto con la fila desarmada (`discard changes`) y `a.txt` sigue modificado en `unstaged`. Cerrar con `x`.
   7. Untracked: con `nuevo.txt` sin trackear, cursor en su fila → `p` → `enter` + `enter` sobre `discard changes` → error de git a la consola, el archivo sigue en disco y en `untracked`, panel abierto.
   8. `bun run gate` pasa limpio.
+
+### t32 — estandarizar la salida de errores de la app por la consola overlay
+
+Enunciado:
+Hoy los errores de la app salen de forma despareja: los cuatro `catch` de la UI (`App.enter`, `App.refresh`, `Detail.toggleStage`, `Detail.runAction`) hacen `console.error(error)` con el objeto `Error` (con stack); los mensajes de `src/core/files.ts` están en español (`git ... falló: ...`, `salida de git malformada`) mientras el resto de la app está en inglés; y `Config.loadConfig()` traga en silencio un JSON inválido o una forma inválida y cae a defaults sin avisar. Esta hoja unifica la salida: todos los errores visibles van a la consola overlay (`c`) como el mensaje completo y limpio (`error.message.trim()` si es `Error`, `String(error)` si no), sin objeto, stack, prefijo ni contexto; los mensajes de git pasan a inglés (`git <args> failed: <stderr>` y `malformed git output`); y los errores de carga de config se reportan en la misma consola aunque `loadConfig()` corra antes de que exista el renderer.
+
+Ejemplo: con `.git/index.lock` en el repo, `enter` sobre `stage all` falla y `c` muestra `git add -u failed: fatal: Unable to create '.../index.lock': File exists.` en una línea limpia (antes: el objeto `Error` con stack y `falló`). Con un `config.json` que contiene `{`, la app arranca con defaults y `c` muestra `invalid config file <path>: <mensaje del parser>`; con `{"roots": "no"}` muestra `invalid config shape <path>`.
+
+Restricciones:
+
+- Nada nuevo se dibuja en la UI: la consola overlay sigue igual y se abre con `c`; sin auto-show ni cambios de hints.
+- `Discovery.walk` sigue ignorando directorios ilegibles sin loguear; archivo de config ausente = defaults silenciosos.
+- `Config` no loguea por sí mismo: solo acumula y expone; el renderer ya existe cuando se emiten sus errores.
+- Los mensajes visibles al usuario quedan en inglés; `core` sigue lanzando `Error`.
+- Sin helper compartido de log: el formateo se repite en los cuatro `catch`.
+
+Follow up:
+Idea: B — sin helper, cada `catch` de la UI loguea el mensaje; `Config` acumula sus errores en un array privado con getter `errors`; `index.tsx` los emite después de `createCliRenderer`; los mensajes de `core/files.ts` pasan a inglés.
+
+    // core/files.ts
+    Error: `git <args> failed: <stderr>`  y  `malformed git output`
+
+    // core/config.ts
+    private _errors: string[]
+    get errors(): readonly string[]
+    loadConfig():
+      _errors = []
+      si el JSON no parsea: push(`invalid config file <path>: <mensaje del parser>`), defaults
+      si la forma es inválida: push(`invalid config shape <path>`), defaults
+      si el archivo no existe: defaults sin error
+
+    // UI: los 4 catch
+    console.error(error instanceof Error ? error.message.trim() : String(error))
+
+    // index.tsx
+    renderer = await createCliRenderer(...)
+    for (e of config.errors) console.error(e)
+    createRoot(renderer).render(...)
+
+Decisiones:
+- Sin helper compartido: el formateo es una línea y no justifica una capa nueva.
+- Formato único: `error.message.trim()` completo (comando + stderr, multilínea permitida) y `String(error)` si no es `Error`; sin prefijo, stack ni contexto.
+- Alcance: los 4 `catch` de la UI (`App.enter`, `App.refresh`, `Detail.toggleStage`, `Detail.runAction`); `core` y `Discovery` no loguean.
+- `Discovery.walk` sigue tragando errores de lectura; config ausente no es error.
+- Mensajes de `src/core/files.ts` a inglés (`git <args> failed: <stderr>`, `malformed git output`); actualizar los regex de los tests y el helper de tests.
+- `Config` con array privado y getter `get errors(): readonly string[]`; `loadConfig()` lo resetea en cada llamada.
+- JSON inválido: `invalid config file <path>: <mensaje del parser>`; forma inválida: `invalid config shape <path>`.
+- `src/index.tsx` loguea `config.errors` con `console.error` después de `createCliRenderer` y antes de `createRoot(...).render(...)`: así entran al buffer de la consola overlay.
+- Sin auto-show: los errores quedan en el buffer hasta cerrar la app.
+
+Pistas:
+  - En `src/ui/pages/Detail.tsx` hay dos `catch` (`toggleStage`, `runAction`) y en `src/ui/App.tsx` otros dos (`enter`, `refresh`): mismo reemplazo en los cuatro (por la idea).
+  - `Config` cae a defaults en silencio en dos lugares: el `catch` de `file.json()` y el `else` de `isValidConfig`; ahí van los dos `push` (por las decisiones de texto).
+  - En `src/index.tsx` el orden ya es `loadConfig` → `discovery` → `createCliRenderer`: emití `config.errors` apenas creás el renderer, antes de `createRoot(...).render(...)` (por el timing).
+  - Buscá `falló` en `src/core/files.ts`, `tests/core/*.test.ts` y `tests/helpers/repo.ts` para no dejar ninguna cadena vieja (por la decisión de inglés).
+  - Corré `bun run fmt` si tocás imports (por las convenciones del proyecto).
+
+Verificación: código + visual — `bun test` y `bun run gate`; y pasos con `bun dev` y la consola overlay (`c`) sobre fixtures en /tmp:
+  - código:
+    - `await new Config(path).loadConfig()` con `path` conteniendo `{`: devuelve defaults (`roots: [homedir()]`, `ignore` defaults) y `config.errors` tiene 1 elemento que empieza con `invalid config file ${path}: ` con detalle no vacío.
+    - `await new Config(path).loadConfig()` con `{"roots": "no"}`: devuelve defaults y `config.errors` es `['invalid config shape ${path}']`.
+    - `await new Config(missing).loadConfig()` y con un archivo válido: `config.errors` es `[]`.
+    - Mismo path dos veces (inválido → válido): `config.errors` queda `[]` en la segunda llamada (se resetea).
+    - Regresión (existente, solo actualizar regex `falló` → `failed`): fallos de `stageAllUnstaged`, `stageAllUntracked`, `unstageAll` y `discardFile` rechazan con `git ... failed: <stderr>`.
+  - visual:
+    1. Fallo de git: repo en `/tmp` con `git init`, commit de `a.txt`, `a.txt` modificado y `.git/index.lock` presente. Abrir `bun dev` con ese repo visible en el Listing, `enter` → Detail, `p` → panel, `enter` sobre `stage all` de `unstaged` → el panel queda abierto. `c` → la consola muestra `git add -u failed: fatal: Unable to create '.../index.lock': File exists.` limpio, sin stack ni `falló`.
+    2. JSON inválido: `HOME=/tmp/gs-home bun dev` con `/tmp/gs-home/.config/git-station/config.json` conteniendo `{` → arranca con defaults y `c` muestra `invalid config file /tmp/gs-home/.config/git-station/config.json: <mensaje del parser>`.
+    3. Forma inválida: mismo archivo con `{"roots": "no"}` → `c` muestra `invalid config shape /tmp/gs-home/.config/git-station/config.json`.
+    4. Config ausente y config válida: sin archivo, `c` no muestra error de config; con `{"roots": ["/tmp"]}` tampoco.
+    5. `bun test` y `bun run gate` pasan limpios.
