@@ -24,7 +24,7 @@ Paleta flotante centrada, con categorías, teclas rápidas donde existen y las d
 | staged | **commit (C)** · unstage all |
 | unstaged | stage all (s) |
 | untracked | stage all |
-| repo | fetch (f) · pull (p) · push (P) · refresh status |
+| repo | fetch (f) · pull (p) · push (P) |
 | file (contextual al cursor del Detail) | stage/unstage · discard changes (danger) |
 
 - Búsqueda de acciones (`?`) y toggle de descripciones (`+`) como en el prototipo.

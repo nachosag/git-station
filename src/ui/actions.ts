@@ -30,7 +30,6 @@ export type ActionID =
   | 'fetch'
   | 'pull'
   | 'push'
-  | 'refresh-status'
   | 'file-discard'
   | 'file-stage'
   | 'file-unstage'
@@ -90,12 +89,6 @@ export const ACTIONS: readonly Action[] = [
     label: 'push',
     desc: 'send local commits',
     key: 'P',
-  },
-  {
-    id: 'refresh-status',
-    category: 'repo',
-    label: 'refresh status',
-    desc: 're-read every file group',
   },
   {
     id: 'file-stage',
