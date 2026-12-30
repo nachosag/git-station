@@ -407,6 +407,18 @@
 
       document.addEventListener('keydown', (e) => {
         const searching = document.activeElement === input
+        const armedRow = armed()
+        // cualquier tecla que no sea el segundo enter desarma la confirmación
+        if (armedRow && e.key !== 'Enter') disarm()
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          if (searching) return
+          const row = current()
+          if (!row || !row.querySelector('.what.danger')) return
+          if (armedRow === row) disarm() // en el prototipo no hay git: el 2do enter vuelve atrás
+          else arm(row)
+          return
+        }
         if (e.key === '?') {
           e.preventDefault()
           enterSearch()
@@ -439,8 +451,26 @@
         }
       })
 
+      const armed = () => box.querySelector('.arow.confirming')
+
+      function disarm() {
+        const row = armed()
+        if (!row) return
+        row.classList.remove('confirming')
+        const what = row.querySelector('.what')
+        what.textContent = what.dataset.label
+      }
+
+      function arm(target) {
+        const what = target.querySelector('.what')
+        what.dataset.label = what.textContent
+        what.textContent = 'press enter to confirm'
+        target.classList.add('confirming')
+      }
+
       function reset() {
         input.value = ''
+        disarm()
         cats.forEach((c) => (c.style.display = ''))
         cats.forEach((c) =>
           c.querySelectorAll('.arow').forEach((r) => (r.style.display = '')),
