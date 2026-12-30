@@ -107,7 +107,7 @@ describe('discardFile', () => {
     await Bun.write(join(repo, 'c.txt'), 'nuevo')
 
     await expect(discardFile(repo, 'c.txt')).rejects.toThrow(
-      /git restore -- c\.txt falló:\s*\S/u,
+      /git restore -- c\.txt failed:\s*\S/u,
     )
 
     expect(await readFiles(repo)).toEqual({
@@ -127,7 +127,7 @@ describe('discardFile', () => {
     await Bun.write(join(repo, '.git', 'index.lock'), '')
 
     await expect(discardFile(repo, 'b.txt')).rejects.toThrow(
-      /git restore -- b\.txt falló:[\s\S]*index\.lock/u,
+      /git restore -- b\.txt failed:[\s\S]*index\.lock/u,
     )
 
     expect(await readFiles(repo)).toEqual({

@@ -16,7 +16,7 @@ async function gitOutput(repo: string, args: string[]): Promise<string> {
   const result = await runGit(repo, args)
 
   if (result.exitCode !== 0) {
-    throw new Error(`git ${args.join(' ')} falló: ${result.stderr}`)
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`)
   }
 
   return result.stdout
@@ -26,7 +26,7 @@ function take(fields: string[]): string {
   const field = fields.shift()
 
   if (field === undefined) {
-    throw new Error('salida de git malformada')
+    throw new Error('malformed git output')
   }
 
   return field
@@ -85,7 +85,7 @@ export async function stageAllUnstaged(repo: string): Promise<void> {
   const result = await runGit(repo, ['add', '-u'])
 
   if (result.exitCode !== 0) {
-    throw new Error(`git add -u falló: ${result.stderr}`)
+    throw new Error(`git add -u failed: ${result.stderr}`)
   }
 }
 
@@ -97,7 +97,7 @@ export async function stageAllUntracked(repo: string): Promise<void> {
   const result = await runGit(repo, ['add', '--', ...paths])
 
   if (result.exitCode !== 0) {
-    throw new Error(`git add -- ${paths.join(' ')} falló: ${result.stderr}`)
+    throw new Error(`git add -- ${paths.join(' ')} failed: ${result.stderr}`)
   }
 }
 
@@ -105,7 +105,7 @@ export async function unstageAll(repo: string): Promise<void> {
   const result = await runGit(repo, ['restore', '--staged', '--', '.'])
 
   if (result.exitCode !== 0) {
-    throw new Error(`git restore --staged -- . falló: ${result.stderr}`)
+    throw new Error(`git restore --staged -- . failed: ${result.stderr}`)
   }
 }
 
@@ -113,5 +113,5 @@ export async function discardFile(repo: string, path: string): Promise<void> {
   const result = await runGit(repo, ['restore', '--', path])
 
   if (result.exitCode !== 0)
-    throw new Error(`git restore -- ${path} falló: ${result.stderr}`)
+    throw new Error(`git restore -- ${path} failed: ${result.stderr}`)
 }

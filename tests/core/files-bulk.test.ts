@@ -65,7 +65,7 @@ describe('stageAllUnstaged', () => {
     await Bun.write(join(repo, '.git', 'index.lock'), '')
 
     await expect(stageAllUnstaged(repo)).rejects.toThrow(
-      /git add -u falló:[\s\S]*index\.lock/u,
+      /git add -u failed:[\s\S]*index\.lock/u,
     )
 
     expect(await readFiles(repo)).toEqual({
@@ -136,7 +136,7 @@ describe('stageAllUntracked', () => {
     await Bun.write(join(repo, '.git', 'index.lock'), '')
 
     await expect(stageAllUntracked(repo)).rejects.toThrow(
-      /git add -- nuevo\.txt falló:[\s\S]*index\.lock/u,
+      /git add -- nuevo\.txt failed:[\s\S]*index\.lock/u,
     )
 
     expect(await readFiles(repo)).toEqual({
@@ -197,7 +197,7 @@ describe('unstageAll', () => {
     await gitOk(repo, 'add', 'c.txt')
 
     await expect(unstageAll(repo)).rejects.toThrow(
-      /git restore --staged -- \. falló:[\s\S]*HEAD/u,
+      /git restore --staged -- \. failed:[\s\S]*HEAD/u,
     )
 
     expect(await readFiles(repo)).toEqual({

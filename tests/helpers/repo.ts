@@ -15,7 +15,7 @@ export async function gitOk(cwd: string, ...args: string[]): Promise<string> {
   const result = await runGit(cwd, [...IDENTITY, ...args])
 
   if (result.exitCode !== 0) {
-    throw new Error(`git ${args.join(' ')} falló: ${result.stderr}`)
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`)
   }
 
   return result.stdout.trim()

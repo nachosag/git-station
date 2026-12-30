@@ -26,7 +26,9 @@ export function App(props: {
       setFiles(f)
       setPage('detail')
     } catch (error) {
-      console.error(error)
+      console.error(
+        error instanceof Error ? error.message.trim() : String(error),
+      )
     }
   }
 
@@ -36,7 +38,9 @@ export function App(props: {
     try {
       setFiles(await readFiles(repo.path))
     } catch (error) {
-      console.error(error)
+      console.error(
+        error instanceof Error ? error.message.trim() : String(error),
+      )
     }
   }
 

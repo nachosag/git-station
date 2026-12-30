@@ -7,7 +7,8 @@ import { Discovery } from './core/discovery.ts'
 import { readStatus } from './core/status.ts'
 import { App } from './ui/App.tsx'
 
-const config = await new Config().loadConfig()
+const loader = new Config()
+const config = await loader.loadConfig()
 const paths = await new Discovery(config).discover()
 
 const results = await Promise.all(
@@ -19,6 +20,9 @@ const results = await Promise.all(
 )
 
 const renderer = await createCliRenderer({ exitOnCtrlC: true })
+
+for (const error of loader.errors) console.error(error)
+
 createRoot(renderer).render(
   <App
     results={results}

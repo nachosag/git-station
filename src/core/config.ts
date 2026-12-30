@@ -9,6 +9,7 @@ export type ConfigLike = {
 export class Config {
   private roots!: string[]
   private ignore!: string[]
+  private errorList: string[] = []
   private readonly path: string
   private defaults = [
     'node_modules',
@@ -28,7 +29,12 @@ export class Config {
     this.loadDefaultConfig()
   }
 
+  get errors(): readonly string[] {
+    return this.errorList
+  }
+
   async loadConfig(): Promise<ConfigLike> {
+    this.errorList = []
     const file = Bun.file(this.path)
     if (!(await file.exists()))
       return { roots: this.roots, ignore: this.ignore }
@@ -37,7 +43,10 @@ export class Config {
 
     try {
       data = await file.json()
-    } catch {
+    } catch (error) {
+      this.errorList.push(
+        `invalid config file ${this.path}: ${error instanceof Error ? error.message : String(error)}`,
+      )
       this.loadDefaultConfig()
       return { roots: this.roots, ignore: this.ignore }
     }
@@ -49,6 +58,7 @@ export class Config {
       if (ignore !== undefined)
         this.ignore = [...new Set([...this.ignore, ...ignore])]
     } else {
+      this.errorList.push(`invalid config shape ${this.path}`)
       this.loadDefaultConfig()
     }
 

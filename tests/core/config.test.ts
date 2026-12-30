@@ -64,4 +64,55 @@ describe('config', () => {
     expect((await new Config(a).loadConfig()).roots).toEqual(['/a'])
     expect((await new Config(b).loadConfig()).roots).toEqual(['/b'])
   })
+
+  test('invalid JSON falls back to defaults and records the parse error', async () => {
+    const path = join(dir, 'broken.json')
+    writeFileSync(path, '{')
+
+    const config = new Config(path)
+    expect(await config.loadConfig()).toEqual({
+      roots: [homedir()],
+      ignore: DEFAULT_IGNORE,
+    })
+    expect(config.errors).toHaveLength(1)
+    expect(config.errors[0]?.startsWith(`invalid config file ${path}: `)).toBe(
+      true,
+    )
+    expect(config.errors[0]?.length).toBeGreaterThan(
+      `invalid config file ${path}: `.length,
+    )
+  })
+
+  test('an invalid config shape falls back to defaults and records the error', async () => {
+    const path = fixture('shape.json', { roots: 'no' })
+
+    const config = new Config(path)
+    expect(await config.loadConfig()).toEqual({
+      roots: [homedir()],
+      ignore: DEFAULT_IGNORE,
+    })
+    expect(config.errors).toEqual([`invalid config shape ${path}`])
+  })
+
+  test('missing and valid config files record no errors', async () => {
+    const missing = new Config(join(dir, 'missing.json'))
+    await missing.loadConfig()
+    expect(missing.errors).toEqual([])
+
+    const valid = new Config(fixture('ok.json', { roots: ['/tmp'] }))
+    await valid.loadConfig()
+    expect(valid.errors).toEqual([])
+  })
+
+  test('errors reset on each loadConfig call', async () => {
+    const path = join(dir, 'reset.json')
+    writeFileSync(path, '{')
+    const config = new Config(path)
+    await config.loadConfig()
+    expect(config.errors).toHaveLength(1)
+
+    writeFileSync(path, JSON.stringify({ roots: ['/tmp'] }))
+    expect((await config.loadConfig()).roots).toEqual(['/tmp'])
+    expect(config.errors).toEqual([])
+  })
 })

@@ -60,6 +60,7 @@ export function Detail(props: {
     if (writing.current || !props.repo) return
 
     const row = rows[selected]
+
     if (!row) return
 
     writing.current = true
@@ -76,7 +77,9 @@ export function Detail(props: {
       await props.onRefresh()
     } catch (error) {
       followPath.current = null
-      console.error(error)
+      console.error(
+        error instanceof Error ? error.message.trim() : String(error),
+      )
     } finally {
       writing.current = false
     }
@@ -101,7 +104,7 @@ export function Detail(props: {
       setOpen(false)
     } catch (e) {
       followPath.current = null
-      console.error(e)
+      console.error(e instanceof Error ? e.message.trim() : String(e))
     } finally {
       writing.current = false
     }
