@@ -8,12 +8,50 @@
 
 ### Hojas
 
-- [x] t01 — bootstrap del proyecto Bun (deps, oxlint + oxfmt, scripts) · bun run check (lint + typecheck) sale 0
-- [x] t02 — tokens del tema espejando los prototipos (theme.ts) · al importar THEMES, los 8 tokens del PRD tienen sus valores exactos
-- [x] t03 — carga de config con merge: defaults + archivo del usuario (o el archivo que apunta GIT_STATION_CONFIG) · bun test config sale 0: default, override de clave y env var cubiertos
-- [x] t04 — descubrimiento de repos: rutas explícitas y escaneo de raíces · bun test discovery sale 0 contra fixtures con ambos modos
-- [x] t05 — lectura de estado git por repo: branch, dirty, ahead/behind, detached · bun test status sale 0 contra un fixture repo con los cuatro casos
-- [x] t06 — app OpenTUI bootea y renderiza el panel Listing con los repos reales de la config · al correr git-station se ve el panel con los repos y su estado, sin mouse
-- [x] t07 — navegación circular con selección visible · j/k y flechas mueven la selección y wrappean al pasar el final
-- [x] t08 — búsqueda incremental del Listing · ? activa, filtrar en vivo achica la lista, esc limpia y sale, enter confirma
-- [x] t09 — salida de la app · q cierra git-station y el proceso termina con exit 0
+- [x] t01 — bootstrap del proyecto Bun (deps, oxlint + oxfmt, scripts)
+- [x] t02 — tokens del tema espejando los prototipos (theme.ts)
+- [x] t03 — carga de config con merge: defaults + archivo del usuario (o el archivo que apunta GIT_STATION_CONFIG)
+- [x] t04 — descubrimiento de repos: rutas explícitas y escaneo de raíces
+- [x] t05 — lectura de estado git por repo: branch, dirty, ahead/behind, detached
+- [x] t06 — app OpenTUI bootea y renderiza el panel Listing con los repos reales de la config
+- [x] t07 — navegación circular con selección visible
+- [x] t08 — búsqueda incremental del Listing
+- [x] t09 — salida de la app
+
+## Plan
+
+### t01
+
+Verificación: bun run check (lint + typecheck) sale 0
+
+### t02
+
+Verificación: al importar THEMES, los 8 tokens del PRD tienen sus valores exactos
+
+### t03
+
+Verificación: bun test config sale 0: default, override de clave y env var cubiertos
+
+### t04
+
+Verificación: bun test discovery sale 0 contra fixtures con ambos modos
+
+### t05
+
+Verificación: bun test status sale 0 contra un fixture repo con los cuatro casos
+
+### t06
+
+Verificación: al correr git-station se ve el panel con los repos y su estado, sin mouse
+
+### t07
+
+Verificación: j/k y flechas mueven la selección y wrappean al pasar el final
+
+### t08
+
+Verificación: ? activa, filtrar en vivo achica la lista, esc limpia y sale, enter confirma
+
+### t09
+
+Verificación: q cierra git-station y el proceso termina con exit 0
