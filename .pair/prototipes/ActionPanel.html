@@ -61,10 +61,12 @@
         white-space: nowrap;
         visibility: hidden;
       }
-      .asearch.active input {
+      .asearch.active input,
+      .asearch.commit input {
         color: var(--attention);
       }
-      .asearch.active .clear {
+      .asearch.active .clear,
+      .asearch.commit .clear {
         visibility: visible;
       }
       .alist {
@@ -137,9 +139,14 @@
         border: none;
         padding: 0;
       }
+      .abhints[hidden] {
+        display: none;
+      }
       .abhints {
         display: flex;
         justify-content: space-between;
+        gap: 1rem;
+        white-space: nowrap;
         color: var(--muted);
         font-size: 0.85rem;
         padding: 0.7rem 1.25rem 0.3rem;
@@ -317,12 +324,21 @@
         class="anomatch"
         id="anomatch"
         hidden></div>
-      <div class="abhints">
+      <div
+        class="abhints"
+        id="hints-panel">
         <span>move: <kbd>↑↓</kbd></span>
         <span>search: <kbd>?</kbd></span>
         <span>describe: <kbd>+</kbd></span>
         <span>run: <kbd>enter</kbd></span>
         <span>close: <kbd>esc</kbd></span>
+      </div>
+      <div
+        class="abhints"
+        id="hints-commit"
+        hidden>
+        <span>confirm: <kbd>enter</kbd></span>
+        <span>cancel: <kbd>esc</kbd></span>
       </div>
     </div>
 
@@ -337,6 +353,11 @@
       const input = document.getElementById('asearch')
       const cats = [...box.querySelectorAll('.acat')]
       const nomatch = document.getElementById('anomatch')
+      const hintsPanel = document.getElementById('hints-panel')
+      const hintsCommit = document.getElementById('hints-commit')
+      const alist = document.getElementById('alist')
+      let committing = false
+      let savedQuery = ''
 
       const visibleRows = () =>
         cats
@@ -389,6 +410,28 @@
         input.focus()
       }
 
+      function enterCommit() {
+        committing = true
+        savedQuery = input.value
+        row.classList.add('commit')
+        input.placeholder = 'commit message'
+        input.value = ''
+        hintsPanel.hidden = true
+        hintsCommit.hidden = false
+        input.focus()
+      }
+
+      function exitCommit() {
+        committing = false
+        row.classList.remove('commit')
+        input.placeholder = 'search'
+        input.value = savedQuery
+        savedQuery = ''
+        hintsPanel.hidden = false
+        hintsCommit.hidden = true
+        input.blur()
+      }
+
       function exitSearch() {
         row.classList.remove('active')
         input.value = ''
@@ -396,11 +439,24 @@
         input.blur()
       }
 
-      input.addEventListener('input', filter)
+      input.addEventListener('input', () => {
+        if (!committing) filter()
+      })
 
       document.addEventListener('keydown', (e) => {
         const searching = document.activeElement === input
         const armedRow = armed()
+        if (committing) {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            exitCommit()
+          }
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            exitCommit()
+          }
+          return
+        }
         // cualquier tecla que no sea el segundo enter desarma la confirmación
         if (armedRow && e.key !== 'Enter') disarm()
         if (e.key === 'Enter') {
@@ -420,6 +476,11 @@
         if (e.key === '+') {
           e.preventDefault()
           box.classList.toggle('show-why')
+          return
+        }
+        if (e.key === 'C' && !searching) {
+          e.preventDefault()
+          enterCommit()
           return
         }
         if (e.key === 'Escape') {
