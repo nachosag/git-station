@@ -12,16 +12,6 @@ export type RepoFiles = {
   untracked: FileEntry[]
 }
 
-async function gitOutput(repo: string, args: string[]): Promise<string> {
-  const result = await runGit(repo, args)
-
-  if (result.exitCode !== 0) {
-    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`)
-  }
-
-  return result.stdout
-}
-
 function take(fields: string[]): string {
   const field = fields.shift()
 
@@ -51,7 +41,10 @@ function parseNameStatus(raw: string): FileEntry[] {
 }
 
 export async function stageFile(repo: string, path: string): Promise<void> {
-  await gitOutput(repo, ['add', '--', path])
+  const result = await runGit(repo, ['add', '--', path])
+
+  if (result.exitCode !== 0)
+    throw new Error(`git add -- ${path} failed: ${result.stderr}`)
 }
 
 export async function unstageFile(
@@ -61,20 +54,41 @@ export async function unstageFile(
 ): Promise<void> {
   const paths = oldPath === undefined ? [path] : [oldPath, path]
 
-  await gitOutput(repo, ['restore', '--staged', '--', ...paths])
+  const result = await runGit(repo, ['restore', '--staged', '--', ...paths])
+
+  if (result.exitCode !== 0)
+    throw new Error(
+      `git restore --staged -- ${paths.join(' ')} failed: ${result.stderr}`,
+    )
 }
 
 export async function readFiles(repo: string): Promise<RepoFiles> {
   const [staged, unstaged, untracked] = await Promise.all([
-    gitOutput(repo, ['diff', '--cached', '-z', '--name-status']),
-    gitOutput(repo, ['diff', '-z', '--name-status']),
-    gitOutput(repo, ['ls-files', '--others', '--exclude-standard', '-z']),
+    runGit(repo, ['diff', '--cached', '-z', '--name-status']),
+    runGit(repo, ['diff', '-z', '--name-status']),
+    runGit(repo, ['ls-files', '--others', '--exclude-standard', '-z']),
   ])
 
+  if (staged.exitCode !== 0) {
+    throw new Error(
+      `git diff --cached -z --name-status failed: ${staged.stderr}`,
+    )
+  }
+
+  if (unstaged.exitCode !== 0) {
+    throw new Error(`git diff -z --name-status failed: ${unstaged.stderr}`)
+  }
+
+  if (untracked.exitCode !== 0) {
+    throw new Error(
+      `git ls-files --others --exclude-standard -z failed: ${untracked.stderr}`,
+    )
+  }
+
   return {
-    staged: parseNameStatus(staged),
-    unstaged: parseNameStatus(unstaged),
-    untracked: untracked
+    staged: parseNameStatus(staged.stdout),
+    unstaged: parseNameStatus(unstaged.stdout),
+    untracked: untracked.stdout
       .split('\0')
       .filter((path) => path !== '')
       .map((path) => ({ path, mark: '?' })),
